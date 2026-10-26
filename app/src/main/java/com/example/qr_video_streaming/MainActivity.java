@@ -6,59 +6,55 @@ import android.content.pm.PackageManager;
 import android.os.Bundle;
 import android.widget.Toast;
 
-import androidx.activity.EdgeToEdge;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
-import androidx.core.graphics.Insets;
-import androidx.core.view.ViewCompat;
-import androidx.core.view.WindowInsetsCompat;
-
-import com.google.android.material.button.MaterialButton;
 
 public class MainActivity extends AppCompatActivity {
 
-    private Class<?> pendingTargetActivity;
-
-    private final ActivityResultLauncher<String> requestPermissionLauncher =
-            registerForActivityResult(new ActivityResultContracts.RequestPermission(), isGranted -> {
-                if (isGranted) {
-                    if (pendingTargetActivity != null) {
-                        startActivity(new Intent(MainActivity.this, pendingTargetActivity));
-                        pendingTargetActivity = null;
-                    }
+    private final ActivityResultLauncher<String> cameraPermissionLauncher =
+            registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {
+                if (granted) {
+                    launchPendingActivity();
                 } else {
-                    Toast.makeText(this, "Se requiere permiso de cámara para continuar", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(this, "Permiso de cámara necesario", Toast.LENGTH_LONG).show();
                 }
             });
+
+    // Cuál activity lanzar tras pedir permiso
+    private Class<?> pendingActivity = null;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        EdgeToEdge.enable(this);
         setContentView(R.layout.activity_main);
 
-        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main), (v, insets) -> {
-            Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
-            v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom);
-            return insets;
+        // Botón EMISOR
+        findViewById(R.id.cardEmitter).setOnClickListener(v -> {
+            pendingActivity = EmitterActivity.class;
+            checkCameraAndLaunch();
         });
 
-        MaterialButton btnEmisor = findViewById(R.id.btnEmisor);
-        MaterialButton btnReceptor = findViewById(R.id.btnReceptor);
-
-        btnEmisor.setOnClickListener(v -> launchMode(EmisorActivity.class));
-        btnReceptor.setOnClickListener(v -> launchMode(ReceptorActivity.class));
+        // Botón RECEPTOR
+        findViewById(R.id.cardReceiver).setOnClickListener(v -> {
+            pendingActivity = ReceiverActivity.class;
+            checkCameraAndLaunch();
+        });
     }
 
-    private void launchMode(Class<?> targetActivity) {
+    private void checkCameraAndLaunch() {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA)
                 == PackageManager.PERMISSION_GRANTED) {
-            startActivity(new Intent(this, targetActivity));
+            launchPendingActivity();
         } else {
-            pendingTargetActivity = targetActivity;
-            requestPermissionLauncher.launch(Manifest.permission.CAMERA);
+            cameraPermissionLauncher.launch(Manifest.permission.CAMERA);
+        }
+    }
+
+    private void launchPendingActivity() {
+        if (pendingActivity != null) {
+            startActivity(new Intent(this, pendingActivity));
         }
     }
 }

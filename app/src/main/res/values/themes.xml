@@ -1,8 +1,14 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <!-- Base application theme. -->
-    <style name="Base.Theme.Qrvideostreaming" parent="Theme.Material3.DayNight.NoActionBar">
-        <!-- Customize your light theme here. -->
-        <!-- <item name="colorPrimary">@color/my_light_primary</item> -->
+    <!-- Base application theme — forzamos modo oscuro siempre -->
+    <style name="Base.Theme.Qrvideostreaming" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">#00FF88</item>
+        <item name="colorPrimaryVariant">#00CC6A</item>
+        <item name="colorOnPrimary">#0D0D0D</item>
+        <item name="colorSecondary">#00BFFF</item>
+        <item name="colorOnSecondary">#0D0D0D</item>
+        <item name="android:windowBackground">#0D0D0D</item>
+        <item name="android:statusBarColor">#0D0D0D</item>
+        <item name="android:navigationBarColor">#0D0D0D</item>
     </style>
 
     <style name="Theme.Qrvideostreaming" parent="Base.Theme.Qrvideostreaming" />

@@ -37,17 +37,17 @@ dependencies {
     implementation(libs.appcompat)
     implementation(libs.constraintlayout)
     implementation(libs.material)
-
     // CameraX
     implementation(libs.camera.core)
     implementation(libs.camera.camera2)
     implementation(libs.camera.lifecycle)
     implementation(libs.camera.view)
-
-    // ZXing
-    implementation(libs.zxing.android.embedded)
+    // QR generation
     implementation(libs.zxing.core)
-
+    // QR reading
+    implementation(libs.mlkit.barcode)
+    // CardView for main screen
+    implementation(libs.cardview)
     testImplementation(libs.junit)
     androidTestImplementation(libs.espresso.core)
     androidTestImplementation(libs.ext.junit)
