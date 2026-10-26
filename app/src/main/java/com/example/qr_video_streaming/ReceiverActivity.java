@@ -209,8 +209,8 @@ public class ReceiverActivity extends AppCompatActivity {
             Bitmap bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
             if (bmp == null) return null;
 
-            // Escalar para mostrar mejor en pantalla (imagen original es 64×64)
-            return Bitmap.createScaledBitmap(bmp, 400, 400, false);
+            // Escalar con filtro bilinear (true) para evitar el efecto pixelado
+            return Bitmap.createScaledBitmap(bmp, 512, 512, true);
         } catch (IllegalArgumentException e) {
             // No era Base64 válido
             return null;

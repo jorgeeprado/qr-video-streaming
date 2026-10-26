@@ -3,6 +3,7 @@ package com.example.qr_video_streaming;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.ImageFormat;
+import android.graphics.Matrix;
 import android.graphics.Rect;
 import android.graphics.YuvImage;
 import android.os.Bundle;
@@ -67,7 +68,7 @@ public class EmitterActivity extends AppCompatActivity {
     // Intervalos disponibles en segundos (índice 0–4)
     private static final int[] INTERVALS_SEC = {1, 2, 3, 4, 5};
 
-    // Rangos para calidad JPEG (seekbar 0-25 → calidad 5-30)
+    // Rangos para calidad JPEG (seekbar 0-90 → calidad 5-95)
     private static final int QUALITY_OFFSET = 5;
 
     // ── UI ──────────────────────────────────────────────────────────────────
@@ -84,6 +85,8 @@ public class EmitterActivity extends AppCompatActivity {
 
     // Última imagen capturada (bytes YUV convertidos a JPEG)
     private volatile byte[] latestImageData = null;
+    // Rotación del sensor en el momento de la captura (grados)
+    private volatile int latestRotation = 0;
 
     private int intervalMs  = 2000;  // default 2s
     private int jpegQuality = 15;    // default 15%
@@ -138,7 +141,9 @@ public class EmitterActivity extends AppCompatActivity {
             @Override public void onProgressChanged(SeekBar s, int p, boolean fromUser) {
                 jpegQuality = p + QUALITY_OFFSET;
                 tvQualityLabel.setText("Calidad JPEG: " + jpegQuality);
-                tvQuality.setText("Calidad: " + jpegQuality + "%  |  " + IMG_WIDTH + "×" + IMG_HEIGHT + " px");
+                // Advertir si los bytes Base64 pueden superar el límite del QR (~2953 bytes)
+                String warn = jpegQuality > 50 ? " ⚠" : "";
+                tvQuality.setText("Calidad: " + jpegQuality + "%  |  " + IMG_WIDTH + "×" + IMG_HEIGHT + " px" + warn);
             }
             @Override public void onStartTrackingTouch(SeekBar s) {}
             @Override public void onStopTrackingTouch(SeekBar s) {}
@@ -181,6 +186,8 @@ public class EmitterActivity extends AppCompatActivity {
                 .build();
 
         imageAnalysis.setAnalyzer(cameraExecutor, image -> {
+            // Guardar la rotación del sensor antes de convertir
+            latestRotation = image.getImageInfo().getRotationDegrees();
             // Convertir YUV → JPEG → guardar como último frame disponible
             latestImageData = imageProxyToJpegBytes(image, jpegQuality);
             image.close();
@@ -229,12 +236,26 @@ public class EmitterActivity extends AppCompatActivity {
         byte[] rawJpeg = latestImageData;
         if (rawJpeg == null) return;
 
-        // 1. Decode + scale
+        // 1. Decode
         Bitmap original = BitmapFactory.decodeByteArray(rawJpeg, 0, rawJpeg.length);
         if (original == null) return;
 
-        Bitmap scaled = Bitmap.createScaledBitmap(original, IMG_WIDTH, IMG_HEIGHT, true);
-        original.recycle();
+        // 1b. Corregir rotación del sensor (el sensor captura en landscape)
+        int rotation = latestRotation;
+        Bitmap upright;
+        if (rotation != 0) {
+            Matrix matrix = new Matrix();
+            matrix.postRotate(rotation);
+            upright = Bitmap.createBitmap(original, 0, 0,
+                    original.getWidth(), original.getHeight(), matrix, true);
+            original.recycle();
+        } else {
+            upright = original;
+        }
+
+        // 1c. Escalar a resolución de transmisión
+        Bitmap scaled = Bitmap.createScaledBitmap(upright, IMG_WIDTH, IMG_HEIGHT, true);
+        upright.recycle();
 
         // 2. Compress to JPEG
         ByteArrayOutputStream baos = new ByteArrayOutputStream();
