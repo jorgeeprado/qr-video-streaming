@@ -142,7 +142,7 @@
             android:id="@+id/seekQuality"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:max="25"
+            android:max="90"
             android:progress="10"
             android:progressTint="#00FF88"
             android:thumbTint="#00FF88"/>
