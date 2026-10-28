@@ -22,7 +22,6 @@ import com.google.zxing.EncodeHintType;
 import com.google.zxing.MultiFormatWriter;
 import com.google.zxing.common.BitMatrix;
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel;
-import com.journeyapps.barcodescanner.BarcodeEncoder;
 
 import java.io.ByteArrayOutputStream;
 import java.util.HashMap;
@@ -38,7 +37,6 @@ public class EmisorActivity extends AppCompatActivity {
     private TextView tvEmisorStatus;
 
     private ExecutorService cameraExecutor;
-    private final BarcodeEncoder barcodeEncoder = new BarcodeEncoder();
     private final MultiFormatWriter multiFormatWriter = new MultiFormatWriter();
 
     private long lastFrameTime = 0;
@@ -139,7 +137,7 @@ public class EmisorActivity extends AppCompatActivity {
                     hints
             );
 
-            Bitmap qrBitmap = barcodeEncoder.createBitmap(bitMatrix);
+            Bitmap qrBitmap = createBitmap(bitMatrix);
 
             // Calcular FPS
             long now = System.currentTimeMillis();
@@ -164,6 +162,21 @@ public class EmisorActivity extends AppCompatActivity {
         } finally {
             image.close();
         }
+    }
+
+    private Bitmap createBitmap(BitMatrix matrix) {
+        int width = matrix.getWidth();
+        int height = matrix.getHeight();
+        int[] pixels = new int[width * height];
+        for (int y = 0; y < height; y++) {
+            int offset = y * width;
+            for (int x = 0; x < width; x++) {
+                pixels[offset + x] = matrix.get(x, y) ? 0xFF000000 : 0xFFFFFFFF;
+            }
+        }
+        Bitmap bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+        bitmap.setPixels(pixels, 0, width, 0, 0, width, height);
+        return bitmap;
     }
 
     @Override
