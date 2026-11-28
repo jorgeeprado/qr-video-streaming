@@ -1,21 +1,29 @@
 package com.example.qr_video_streaming;
 
+import android.annotation.SuppressLint;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.media.Image;
 import android.os.Bundle;
-import android.os.Handler;
-import android.os.Looper;
-import android.util.Base64;
+import android.os.SystemClock;
 import android.util.Log;
+import android.util.Size;
+import android.view.MotionEvent;
+import android.view.WindowManager;
 import android.widget.ImageView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.camera.core.Camera;
 import androidx.camera.core.CameraSelector;
+import androidx.camera.core.FocusMeteringAction;
 import androidx.camera.core.ImageAnalysis;
 import androidx.camera.core.ImageProxy;
+import androidx.camera.core.MeteringPoint;
 import androidx.camera.core.Preview;
+import androidx.camera.core.resolutionselector.ResolutionSelector;
+import androidx.camera.core.resolutionselector.ResolutionStrategy;
 import androidx.camera.lifecycle.ProcessCameraProvider;
 import androidx.camera.view.PreviewView;
 import androidx.core.content.ContextCompat;
@@ -34,56 +42,68 @@ import java.util.Locale;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * ReceiverActivity
  *
- * Pipeline inverso: CameraX → ML Kit escanea QR → Base64.decode → BitmapFactory → ImageView
+ * Pipeline inverso: CameraX (alta resolución) → ML Kit escanea QR → parseo del frame
+ * (id + CRC) → Base45.decode → BitmapFactory (WebP/JPEG) → ImageView
  */
 public class ReceiverActivity extends AppCompatActivity {
 
     private static final String TAG = "ReceiverActivity";
 
+    /**
+     * Resolución de análisis. La de por defecto (640×480) deja 2-3 px por módulo con un
+     * QR denso y ML Kit falla a menudo; a ~1600×1200 cada módulo ocupa 5-8 px.
+     * (Tamaño expresado en la orientación del sensor, apaisado.)
+     */
+    private static final Size ANALYSIS_SIZE = new Size(1600, 1200);
+
+    private enum Status { SEARCHING, OK, INVALID }
+
     // ── UI ──────────────────────────────────────────────────────────────────
     private PreviewView previewView;
     private ImageView   ivReceivedImage;
-    private TextView    tvReceivedFrames, tvLastTimestamp, tvStatus;
+    private TextView    tvReceivedFrames, tvLastTimestamp, tvStatus, tvReceivedInfo;
 
-    // ── Estado ──────────────────────────────────────────────────────────────
+    // ── Estado (sólo se toca desde analysisExecutor) ────────────────────────
     private final AtomicBoolean isProcessingFrame = new AtomicBoolean(false);
-    private final AtomicInteger framesReceived    = new AtomicInteger(0);
+    private int  lastFrameId   = -1;
+    private int  framesShown   = 0;
+    private int  framesLost    = 0;
+    private long lastFrameTime = 0;
+    private Status status      = null;
 
-    // ── ML Kit ──────────────────────────────────────────────────────────────
     private BarcodeScanner barcodeScanner;
+    private Camera camera;
 
-    // ── Threads ─────────────────────────────────────────────────────────────
-    private final ExecutorService cameraExecutor = Executors.newSingleThreadExecutor();
-    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private final ExecutorService analysisExecutor = Executors.newSingleThreadExecutor();
 
-    private final SimpleDateFormat sdf =
-            new SimpleDateFormat("HH:mm:ss.SSS", Locale.getDefault());
+    private final SimpleDateFormat sdf = new SimpleDateFormat("HH:mm:ss.SSS", Locale.getDefault());
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_receiver);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         bindViews();
         setupBarcodeScanner();
+        setupTapToFocus();
         startCamera();
     }
 
-    // ── Bind views ──────────────────────────────────────────────────────────
     private void bindViews() {
-        previewView       = findViewById(R.id.previewReceiver);
-        ivReceivedImage   = findViewById(R.id.ivReceivedImage);
-        tvReceivedFrames  = findViewById(R.id.tvReceivedFrames);
-        tvLastTimestamp   = findViewById(R.id.tvLastTimestamp);
-        tvStatus          = findViewById(R.id.tvStatus);
+        previewView      = findViewById(R.id.previewReceiver);
+        ivReceivedImage  = findViewById(R.id.ivReceivedImage);
+        tvReceivedFrames = findViewById(R.id.tvReceivedFrames);
+        tvLastTimestamp  = findViewById(R.id.tvLastTimestamp);
+        tvStatus         = findViewById(R.id.tvStatus);
+        tvReceivedInfo   = findViewById(R.id.tvReceivedInfo);
     }
 
-    // ── ML Kit Barcode scanner setup ─────────────────────────────────────────
     private void setupBarcodeScanner() {
         BarcodeScannerOptions options = new BarcodeScannerOptions.Builder()
                 .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
@@ -91,15 +111,28 @@ public class ReceiverActivity extends AppCompatActivity {
         barcodeScanner = BarcodeScanning.getClient(options);
     }
 
+    /** Tocar la vista previa enfoca en ese punto (útil al acercarse a la pantalla emisora). */
+    @SuppressLint("ClickableViewAccessibility")
+    private void setupTapToFocus() {
+        previewView.setOnTouchListener((v, event) -> {
+            if (event.getAction() == MotionEvent.ACTION_UP && camera != null) {
+                MeteringPoint point = previewView.getMeteringPointFactory()
+                        .createPoint(event.getX(), event.getY());
+                camera.getCameraControl().startFocusAndMetering(
+                        new FocusMeteringAction.Builder(point)
+                                .setAutoCancelDuration(3, TimeUnit.SECONDS)
+                                .build());
+            }
+            return true;
+        });
+    }
+
     // ── CameraX setup ───────────────────────────────────────────────────────
     private void startCamera() {
-        ListenableFuture<ProcessCameraProvider> future =
-                ProcessCameraProvider.getInstance(this);
-
+        ListenableFuture<ProcessCameraProvider> future = ProcessCameraProvider.getInstance(this);
         future.addListener(() -> {
             try {
-                ProcessCameraProvider provider = future.get();
-                bindCameraUseCases(provider);
+                bindCameraUseCases(future.get());
             } catch (ExecutionException | InterruptedException e) {
                 Log.e(TAG, "Error starting camera", e);
             }
@@ -107,121 +140,125 @@ public class ReceiverActivity extends AppCompatActivity {
     }
 
     private void bindCameraUseCases(@NonNull ProcessCameraProvider provider) {
-        CameraSelector selector = CameraSelector.DEFAULT_BACK_CAMERA;
-
         Preview preview = new Preview.Builder().build();
         preview.setSurfaceProvider(previewView.getSurfaceProvider());
 
-        ImageAnalysis imageAnalysis = new ImageAnalysis.Builder()
-                .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+        ResolutionSelector resolutionSelector = new ResolutionSelector.Builder()
+                .setResolutionStrategy(new ResolutionStrategy(ANALYSIS_SIZE,
+                        ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER))
                 .build();
 
-        imageAnalysis.setAnalyzer(cameraExecutor, this::analyzeImage);
+        ImageAnalysis imageAnalysis = new ImageAnalysis.Builder()
+                .setResolutionSelector(resolutionSelector)
+                .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                .build();
+        imageAnalysis.setAnalyzer(analysisExecutor, this::analyzeImage);
 
         provider.unbindAll();
-        provider.bindToLifecycle(this, selector, preview, imageAnalysis);
+        camera = provider.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, preview, imageAnalysis);
     }
 
     // ── Core pipeline ────────────────────────────────────────────────────────
-    /**
-     * Análisis de cada frame de la cámara:
-     * 1. Pasar a ML Kit para detectar QR
-     * 2. Si hay QR, extraer el contenido
-     * 3. Decodificar Base64 → byte[]
-     * 4. BitmapFactory → Bitmap
-     * 5. Mostrar en ImageView
-     */
     @androidx.camera.core.ExperimentalGetImage
     private void analyzeImage(@NonNull ImageProxy imageProxy) {
-        // Evitar procesar múltiples frames a la vez
         if (isProcessingFrame.getAndSet(true)) {
             imageProxy.close();
             return;
         }
-
-        if (imageProxy.getImage() == null) {
+        Image mediaImage = imageProxy.getImage();
+        if (mediaImage == null) {
             imageProxy.close();
             isProcessingFrame.set(false);
             return;
         }
 
         InputImage inputImage = InputImage.fromMediaImage(
-                imageProxy.getImage(),
-                imageProxy.getImageInfo().getRotationDegrees());
+                mediaImage, imageProxy.getImageInfo().getRotationDegrees());
 
+        // Los listeners corren en analysisExecutor (no en el hilo principal) y en orden.
         barcodeScanner.process(inputImage)
-                .addOnSuccessListener(barcodes -> {
-                    handleBarcodes(barcodes);
-                })
-                .addOnFailureListener(e -> Log.w(TAG, "Barcode scan failed", e))
-                .addOnCompleteListener(task -> {
+                .addOnSuccessListener(analysisExecutor, this::handleBarcodes)
+                .addOnFailureListener(analysisExecutor, e -> Log.w(TAG, "Barcode scan failed", e))
+                .addOnCompleteListener(analysisExecutor, task -> {
                     imageProxy.close();
                     isProcessingFrame.set(false);
                 });
     }
 
     private void handleBarcodes(@NonNull List<Barcode> barcodes) {
-        for (Barcode barcode : barcodes) {
-            String rawValue = barcode.getRawValue();
-            if (rawValue == null || rawValue.isEmpty()) continue;
+        if (barcodes.isEmpty()) {
+            setStatus(Status.SEARCHING);
+            return;
+        }
 
-            // Intentar decodificar como Base64 → imagen
-            Bitmap bitmap = decodeBase64ToImage(rawValue);
+        for (Barcode barcode : barcodes) {
+            QrFrameCodec.Frame frame = QrFrameCodec.parseFrame(barcode.getRawValue());
+            if (frame == null) continue;  // QR ajeno o corrupto (CRC no coincide)
+
+            setStatus(Status.OK);
+            // La cámara ve el mismo QR muchas veces: sólo se procesa cuando cambia.
+            if (frame.id == lastFrameId) return;
+
+            Bitmap bitmap = BitmapFactory.decodeByteArray(frame.payload, 0, frame.payload.length);
             if (bitmap == null) continue;
 
-            int frameNum = framesReceived.incrementAndGet();
-            String timestamp = sdf.format(new Date());
-            final Bitmap finalBitmap = bitmap;
+            if (lastFrameId >= 0 && frame.id > lastFrameId) {
+                framesLost += frame.id - lastFrameId - 1;
+            } else if (frame.id < lastFrameId) {
+                framesLost = 0;   // el emisor se ha reiniciado
+                framesShown = 0;
+            }
+            lastFrameId = frame.id;
+            framesShown++;
 
-            mainHandler.post(() -> {
-                // Mostrar imagen con fade in
-                ivReceivedImage.setAlpha(0f);
-                ivReceivedImage.setImageBitmap(finalBitmap);
-                ivReceivedImage.animate().alpha(1f).setDuration(200).start();
+            long now = SystemClock.elapsedRealtime();
+            float fps = lastFrameTime > 0 ? 1000f / Math.max(1, now - lastFrameTime) : 0f;
+            lastFrameTime = now;
 
-                tvReceivedFrames.setText("Frames: " + frameNum);
-                tvLastTimestamp.setText("Último: " + timestamp);
-                tvStatus.setText("● QR OK");
-                tvStatus.setTextColor(0xFF00FF88);
+            String framesText = "Frames: " + framesShown + "  (perdidos: " + framesLost + ")";
+            String timeText = "Último: " + sdf.format(new Date());
+            String infoText = String.format(Locale.US, "#%d · %d×%d · %d B · %.1f fps",
+                    frame.id, bitmap.getWidth(), bitmap.getHeight(), frame.payload.length, fps);
+
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                // El ImageView escala con filtrado bilineal; no hace falta crear un
+                // bitmap de 512×512 en cada frame.
+                ivReceivedImage.setImageBitmap(bitmap);
+                tvReceivedFrames.setText(framesText);
+                tvLastTimestamp.setText(timeText);
+                tvReceivedInfo.setText(infoText);
             });
-
-            // Solo procesamos el primer QR válido del frame
-            break;
+            return;
         }
-
-        // Si no había QR válido, actualizar status
-        if (barcodes.isEmpty()) {
-            mainHandler.post(() -> {
-                tvStatus.setText("● Buscando QR...");
-                tvStatus.setTextColor(0xFF00BFFF);
-            });
-        }
+        setStatus(Status.INVALID);
     }
 
-    // ── Decoding ─────────────────────────────────────────────────────────────
-    /**
-     * Intenta decodificar un string Base64 en un Bitmap JPEG.
-     * Devuelve null si el string no es una imagen válida.
-     */
-    private Bitmap decodeBase64ToImage(String base64String) {
-        try {
-            byte[] bytes = Base64.decode(base64String, Base64.NO_WRAP);
-            Bitmap bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
-            if (bmp == null) return null;
-
-            // Escalar con filtro bilinear (true) para evitar el efecto pixelado
-            return Bitmap.createScaledBitmap(bmp, 512, 512, true);
-        } catch (IllegalArgumentException e) {
-            // No era Base64 válido
-            return null;
-        }
+    /** Sólo toca la UI cuando el estado cambia (antes se posteaba en cada frame). */
+    private void setStatus(Status newStatus) {
+        if (newStatus == status) return;
+        status = newStatus;
+        runOnUiThread(() -> {
+            switch (newStatus) {
+                case OK:
+                    tvStatus.setText("● QR OK");
+                    tvStatus.setTextColor(0xFF00FF88);
+                    break;
+                case INVALID:
+                    tvStatus.setText("● QR no válido");
+                    tvStatus.setTextColor(0xFFFFAA00);
+                    break;
+                default:
+                    tvStatus.setText("● Buscando QR...");
+                    tvStatus.setTextColor(0xFF00BFFF);
+            }
+        });
     }
 
-    // ── Lifecycle ────────────────────────────────────────────────────────────
     @Override
     protected void onDestroy() {
         super.onDestroy();
         barcodeScanner.close();
-        cameraExecutor.shutdown();
+        analysisExecutor.shutdown();
     }
 }

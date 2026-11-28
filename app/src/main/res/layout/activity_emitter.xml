@@ -26,7 +26,7 @@
     <!-- Camera Preview (pequeño, parte superior) -->
     <androidx.camera.view.PreviewView
         android:id="@+id/previewEmitter"
-        android:layout_width="120dp"
+        android:layout_width="90dp"
         android:layout_height="90dp"
         android:layout_marginEnd="16dp"
         app:layout_constraintTop_toBottomOf="@id/tvEmitterTitle"
@@ -44,19 +44,19 @@
         app:layout_constraintEnd_toStartOf="@id/previewEmitter">
 
         <TextView
-            android:id="@+id/tvBytes"
+            android:id="@+id/tvImageInfo"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Bytes: --"
+            android:text="Imagen: --"
             android:textColor="#AAAAAA"
             android:textSize="12sp"
             android:fontFamily="monospace"/>
 
         <TextView
-            android:id="@+id/tvBase64Len"
+            android:id="@+id/tvQrInfo"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Base64: --"
+            android:text="QR: --"
             android:textColor="#AAAAAA"
             android:textSize="12sp"
             android:fontFamily="monospace"/>
@@ -71,22 +71,22 @@
             android:fontFamily="monospace"/>
 
         <TextView
-            android:id="@+id/tvQuality"
+            android:id="@+id/tvCompression"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Calidad: 15%  |  64×64 px"
+            android:text="Compresión: --"
             android:textColor="#00FF88"
             android:textSize="11sp"
             android:fontFamily="monospace"/>
     </LinearLayout>
 
-    <!-- QR Code ImageView (ocupa la mayor parte) -->
+    <!-- QR Code ImageView: fondo blanco para que el margen (quiet zone) sea limpio -->
     <ImageView
         android:id="@+id/ivQrCode"
         android:layout_width="0dp"
         android:layout_height="0dp"
         android:layout_margin="12dp"
-        android:background="#1A1A1A"
+        android:background="#FFFFFF"
         android:contentDescription="QR Code"
         android:scaleType="fitCenter"
         app:layout_constraintTop_toBottomOf="@id/previewEmitter"
@@ -106,58 +106,94 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent">
 
-        <!-- Interval label -->
         <TextView
             android:id="@+id/tvIntervalLabel"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Intervalo: 2s"
+            android:text="Intervalo: 1s"
             android:textColor="#AAAAAA"
             android:textSize="12sp"
             android:fontFamily="monospace"/>
 
-        <!-- Interval SeekBar -->
+        <!-- 0..5 → 0.25s, 0.5s, 1s, 2s, 3s, 5s -->
         <SeekBar
             android:id="@+id/seekInterval"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:max="4"
-            android:progress="1"
+            android:max="5"
+            android:progress="2"
             android:progressTint="#00FF88"
             android:thumbTint="#00FF88"/>
 
-        <!-- Quality label -->
         <TextView
-            android:id="@+id/tvQualityLabel"
+            android:id="@+id/tvResolutionLabel"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Calidad JPEG: 15"
+            android:text="Resolución: 96×96 px"
             android:textColor="#AAAAAA"
             android:textSize="12sp"
             android:fontFamily="monospace"
             android:layout_marginTop="4dp"/>
 
-        <!-- Quality SeekBar -->
+        <!-- 0..6 → 48, 64, 80, 96, 112, 128, 160 px -->
         <SeekBar
-            android:id="@+id/seekQuality"
+            android:id="@+id/seekResolution"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:max="90"
-            android:progress="10"
+            android:max="6"
+            android:progress="3"
             android:progressTint="#00FF88"
             android:thumbTint="#00FF88"/>
 
-        <!-- Start/Stop button -->
-        <Button
-            android:id="@+id/btnStartStop"
-            android:layout_width="match_parent"
-            android:layout_height="48dp"
-            android:text="▶  INICIAR"
-            android:textColor="#0D0D0D"
-            android:textStyle="bold"
+        <TextView
+            android:id="@+id/tvQrVersionLabel"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="QR máx: v25"
+            android:textColor="#AAAAAA"
+            android:textSize="12sp"
             android:fontFamily="monospace"
-            android:backgroundTint="#00FF88"
-            android:layout_marginTop="8dp"/>
+            android:layout_marginTop="4dp"/>
+
+        <!-- 0..30 → versión QR 10..40 -->
+        <SeekBar
+            android:id="@+id/seekQrVersion"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:max="30"
+            android:progress="15"
+            android:progressTint="#00FF88"
+            android:thumbTint="#00FF88"/>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginTop="8dp">
+
+            <Button
+                android:id="@+id/btnCodec"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_weight="2"
+                android:layout_marginEnd="8dp"
+                android:text="Códec: WebP"
+                android:textColor="#00FF88"
+                android:textAllCaps="false"
+                android:fontFamily="monospace"
+                android:backgroundTint="#1E1E1E"/>
+
+            <Button
+                android:id="@+id/btnStartStop"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_weight="3"
+                android:text="▶  INICIAR"
+                android:textColor="#0D0D0D"
+                android:textStyle="bold"
+                android:fontFamily="monospace"
+                android:backgroundTint="#00FF88"/>
+        </LinearLayout>
     </LinearLayout>
 
 </androidx.constraintlayout.widget.ConstraintLayout>
