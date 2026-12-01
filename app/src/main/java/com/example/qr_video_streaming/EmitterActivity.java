@@ -89,6 +89,7 @@ public class EmitterActivity extends AppCompatActivity {
     private volatile boolean useWebp      = true;
     private volatile long    lastEmitMs   = 0;
 
+    private ProcessCameraProvider cameraProvider;
     private final ExecutorService cameraExecutor = Executors.newSingleThreadExecutor();
 
     @Override
@@ -178,7 +179,10 @@ public class EmitterActivity extends AppCompatActivity {
         ListenableFuture<ProcessCameraProvider> future = ProcessCameraProvider.getInstance(this);
         future.addListener(() -> {
             try {
-                bindCameraUseCases(future.get());
+                ProcessCameraProvider provider = future.get();
+                if (isFinishing() || isDestroyed()) return;
+                cameraProvider = provider;
+                bindCameraUseCases(provider);
             } catch (ExecutionException | InterruptedException e) {
                 Log.e(TAG, "Error starting camera", e);
             }
@@ -255,8 +259,11 @@ public class EmitterActivity extends AppCompatActivity {
                 webp ? "WebP" : "JPEG", enc.size, enc.size, enc.quality, enc.data.length);
         String qrInfo = String.format(Locale.US, "QR v%d (%d×%d) · %d chars",
                 version, modules, modules, content.length());
-        String compression = String.format(Locale.US, "Compresión: %d B → %d B (%.0f:1)",
-                rawBytes, enc.data.length, rawBytes / (float) enc.data.length);
+        float fc = rawBytes / (float) enc.data.length;
+        float bpp = (8f * enc.data.length) / (enc.size * enc.size);
+        float cr = (1f - enc.data.length / (float) rawBytes) * 100f;
+        String compression = String.format(Locale.US,
+                "FC %.1f:1 · %.2f bpp · CR %.1f%%", fc, bpp, cr);
 
         runOnUiThread(() -> {
             if (isFinishing() || isDestroyed()) return;
@@ -389,6 +396,9 @@ public class EmitterActivity extends AppCompatActivity {
     protected void onDestroy() {
         super.onDestroy();
         running.set(false);
+        if (cameraProvider != null) {
+            cameraProvider.unbindAll();
+        }
         cameraExecutor.shutdown();
     }
 

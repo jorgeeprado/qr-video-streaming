@@ -41,7 +41,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -71,16 +72,22 @@ public class ReceiverActivity extends AppCompatActivity {
 
     // ── Estado (sólo se toca desde analysisExecutor) ────────────────────────
     private final AtomicBoolean isProcessingFrame = new AtomicBoolean(false);
-    private int  lastFrameId   = -1;
-    private int  framesShown   = 0;
-    private int  framesLost    = 0;
-    private long lastFrameTime = 0;
-    private Status status      = null;
+    private int   lastFrameId   = -1;
+    private int   framesShown   = 0;
+    private int   framesLost    = 0;
+    private long  lastFrameTime = 0;
+    private float smoothedFps   = 0f;
+    private Status status       = null;
 
     private BarcodeScanner barcodeScanner;
+    private ProcessCameraProvider cameraProvider;
     private Camera camera;
 
-    private final ExecutorService analysisExecutor = Executors.newSingleThreadExecutor();
+    // DiscardPolicy evita RejectedExecutionException si ML Kit completa un frame tras shutdown().
+    private final ExecutorService analysisExecutor = new ThreadPoolExecutor(
+            1, 1, 0L, TimeUnit.MILLISECONDS,
+            new LinkedBlockingQueue<>(),
+            new ThreadPoolExecutor.DiscardPolicy());
 
     private final SimpleDateFormat sdf = new SimpleDateFormat("HH:mm:ss.SSS", Locale.getDefault());
 
@@ -132,7 +139,10 @@ public class ReceiverActivity extends AppCompatActivity {
         ListenableFuture<ProcessCameraProvider> future = ProcessCameraProvider.getInstance(this);
         future.addListener(() -> {
             try {
-                bindCameraUseCases(future.get());
+                ProcessCameraProvider provider = future.get();
+                if (isFinishing() || isDestroyed()) return;
+                cameraProvider = provider;
+                bindCameraUseCases(provider);
             } catch (ExecutionException | InterruptedException e) {
                 Log.e(TAG, "Error starting camera", e);
             }
@@ -161,7 +171,7 @@ public class ReceiverActivity extends AppCompatActivity {
     // ── Core pipeline ────────────────────────────────────────────────────────
     @androidx.camera.core.ExperimentalGetImage
     private void analyzeImage(@NonNull ImageProxy imageProxy) {
-        if (isProcessingFrame.getAndSet(true)) {
+        if (isFinishing() || isDestroyed() || isProcessingFrame.getAndSet(true)) {
             imageProxy.close();
             return;
         }
@@ -207,18 +217,26 @@ public class ReceiverActivity extends AppCompatActivity {
             } else if (frame.id < lastFrameId) {
                 framesLost = 0;   // el emisor se ha reiniciado
                 framesShown = 0;
+                lastFrameTime = 0;
+                smoothedFps = 0f;
             }
             lastFrameId = frame.id;
             framesShown++;
 
             long now = SystemClock.elapsedRealtime();
-            float fps = lastFrameTime > 0 ? 1000f / Math.max(1, now - lastFrameTime) : 0f;
+            if (lastFrameTime > 0) {
+                float instant = 1000f / Math.max(1, now - lastFrameTime);
+                smoothedFps = smoothedFps == 0f ? instant : (0.3f * instant + 0.7f * smoothedFps);
+            }
             lastFrameTime = now;
 
-            String framesText = "Frames: " + framesShown + "  (perdidos: " + framesLost + ")";
+            int total = framesShown + framesLost;
+            float pct = total > 0 ? (100f * framesShown / total) : 100f;
+            String framesText = String.format(Locale.US,
+                    "Frames: %d · Perdidos: %d (%.0f%%)", framesShown, framesLost, pct);
             String timeText = "Último: " + sdf.format(new Date());
             String infoText = String.format(Locale.US, "#%d · %d×%d · %d B · %.1f fps",
-                    frame.id, bitmap.getWidth(), bitmap.getHeight(), frame.payload.length, fps);
+                    frame.id, bitmap.getWidth(), bitmap.getHeight(), frame.payload.length, smoothedFps);
 
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed()) return;
@@ -239,6 +257,7 @@ public class ReceiverActivity extends AppCompatActivity {
         if (newStatus == status) return;
         status = newStatus;
         runOnUiThread(() -> {
+            if (isFinishing() || isDestroyed()) return;
             switch (newStatus) {
                 case OK:
                     tvStatus.setText("● QR OK");
@@ -258,7 +277,12 @@ public class ReceiverActivity extends AppCompatActivity {
     @Override
     protected void onDestroy() {
         super.onDestroy();
-        barcodeScanner.close();
+        if (cameraProvider != null) {
+            cameraProvider.unbindAll();
+        }
+        if (barcodeScanner != null) {
+            analysisExecutor.execute(barcodeScanner::close);
+        }
         analysisExecutor.shutdown();
     }
 }
