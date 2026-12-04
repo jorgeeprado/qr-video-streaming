@@ -8,16 +8,20 @@ import android.widget.Toast;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 
 public class MainActivity extends AppCompatActivity {
+
+    private static final String KEY_PENDING_ACTIVITY = "pending_activity";
 
     private final ActivityResultLauncher<String> cameraPermissionLauncher =
             registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {
                 if (granted) {
                     launchPendingActivity();
                 } else {
+                    pendingActivity = null;
                     Toast.makeText(this, "Permiso de cámara necesario", Toast.LENGTH_LONG).show();
                 }
             });
@@ -29,6 +33,17 @@ public class MainActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
+
+        if (savedInstanceState != null) {
+            String className = savedInstanceState.getString(KEY_PENDING_ACTIVITY);
+            if (className != null) {
+                try {
+                    pendingActivity = Class.forName(className);
+                } catch (ClassNotFoundException ignored) {
+                    pendingActivity = null;
+                }
+            }
+        }
 
         // Botón EMISOR
         findViewById(R.id.cardEmitter).setOnClickListener(v -> {
@@ -52,9 +67,19 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        if (pendingActivity != null) {
+            outState.putString(KEY_PENDING_ACTIVITY, pendingActivity.getName());
+        }
+    }
+
     private void launchPendingActivity() {
         if (pendingActivity != null) {
-            startActivity(new Intent(this, pendingActivity));
+            Class<?> target = pendingActivity;
+            pendingActivity = null;
+            startActivity(new Intent(this, target));
         }
     }
 }

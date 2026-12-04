@@ -1,0 +1,794 @@
+% =============================================================================
+%  Memoria - Proyecto de prácticas de Multimedia (curso 2026/27)
+%  QR Stream: transmisión de vídeo mediante códigos QR
+%
+%  FOTOS: súbelas a una carpeta "figuras/" junto a este .tex, con estos nombres
+%  (vale .png, .jpg o .jpeg). Mientras falten, se dibuja un recuadro rojo con
+%  la descripción de lo que va en cada sitio, así que el documento compila igual.
+%
+%    figuras/montaje           Foto real de los dos móviles funcionando      (Sec. I)
+%    figuras/comparativa-jpeg  Captura del RECEPTOR, 96 px, QR v25, JPEG     (Sec. III)
+%    figuras/comparativa-webp  Captura del RECEPTOR, 96 px, QR v25, WebP     (Sec. III)
+%    figuras/menu              Captura de la pantalla principal              (Sec. VII)
+%    figuras/emisor            Captura del EMISOR transmitiendo              (Sec. VII)
+%    figuras/receptor          Captura del RECEPTOR recibiendo               (Sec. VII)
+%
+%  Todo lo que aparece en rojo entre corchetes [ ... ] está pendiente de rellenar.
+% =============================================================================
+\documentclass[10pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[spanish,es-noshorthands,es-tabla]{babel}
+\usepackage[a4paper,margin=2cm,top=2.1cm,bottom=2.1cm]{geometry}
+\usepackage{graphicx}
+\usepackage[dvipsnames]{xcolor}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{amsmath}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{listings}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,decorations.pathreplacing,babel}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage{hyperref}
+
+\hypersetup{colorlinks=true,linkcolor=MidnightBlue,urlcolor=MidnightBlue,citecolor=MidnightBlue}
+\setlist{itemsep=1pt,topsep=2.5pt,parsep=0pt}
+\captionsetup{font=small,labelfont=bf,skip=4pt}
+\setlength{\parskip}{2.5pt}
+\setlength{\parindent}{0pt}
+
+% Encabezado y pie discretos
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\footnotesize\textcolor{black!55}{QR Stream --- Proyecto de prácticas de Multimedia (2026/27)}}
+\rhead{\footnotesize\textcolor{black!55}{ESI Ciudad Real · UCLM}}
+\cfoot{\footnotesize\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{black!20}\leaders\hrule height \headrulewidth\hfill}}
+
+% Secciones numeradas I-VII, como en el enunciado
+\renewcommand{\thesection}{\Roman{section}}
+
+% --- Marcadores de contenido pendiente ---
+\newcommand{\pendiente}[1]{\textcolor{red}{\textbf{[#1]}}}
+
+% \foto{nombre}{ancho}{alto máx.}{descripción de lo que debe ir}
+\newcommand{\foto}[4]{%
+  \IfFileExists{figuras/#1.png}{\includegraphics[width=#2,height=#3,keepaspectratio]{figuras/#1.png}}{%
+  \IfFileExists{figuras/#1.jpg}{\includegraphics[width=#2,height=#3,keepaspectratio]{figuras/#1.jpg}}{%
+  \IfFileExists{figuras/#1.jpeg}{\includegraphics[width=#2,height=#3,keepaspectratio]{figuras/#1.jpeg}}{%
+  \fcolorbox{red}{red!4}{\parbox[c][#3][c]{\dimexpr#2-2\fboxsep-2\fboxrule\relax}{\centering\small
+    \textcolor{red}{\textbf{FOTO PENDIENTE}}\\[2pt]\texttt{figuras/#1}\\[4pt]\footnotesize #4}}}}}}
+
+\lstset{
+  basicstyle=\ttfamily\footnotesize,
+  breaklines=true,
+  frame=single,
+  rulecolor=\color{black!25},
+  backgroundcolor=\color{black!3},
+  keywordstyle=\color{MidnightBlue}\bfseries,
+  commentstyle=\color{black!55},
+  columns=fullflexible,
+  xleftmargin=4pt,
+  xrightmargin=4pt,
+  aboveskip=5pt,
+  belowskip=5pt,
+  literate={á}{{\'a}}1 {é}{{\'e}}1 {í}{{\'i}}1 {ó}{{\'o}}1 {ú}{{\'u}}1
+           {Á}{{\'A}}1 {É}{{\'E}}1 {Í}{{\'I}}1 {Ó}{{\'O}}1 {Ú}{{\'U}}1
+           {ñ}{{\~n}}1 {Ñ}{{\~N}}1 {ü}{{\"u}}1 {¿}{{?`}}1 {¡}{{!`}}1
+}
+
+\newcommand{\repo}{\url{https://github.com/jorgeeprado/qr-video-streaming}}
+
+% =============================================================================
+\begin{document}
+
+\begin{titlepage}
+  \centering
+  \vspace*{1.2cm}
+  {\large Universidad de Castilla-La Mancha\\
+   Escuela Superior de Informática de Ciudad Real\par}
+  \vspace{0.35cm}
+  {\large Grado en Ingeniería Informática\\Multimedia --- Curso 2026/27\par}
+  \vspace{2.2cm}
+  {\Huge\bfseries QR Stream\par}
+  \vspace{0.4cm}
+  {\Large Transmisión de vídeo entre dos móviles\\mediante códigos QR dinámicos\par}
+  \vspace{1.1cm}
+  {\large Memoria del proyecto de prácticas\par}
+  \vfill
+  {\large
+   \textbf{Grupo de prácticas \pendiente{NN}}\\[8pt]
+   Raúl Ramírez \pendiente{segundo apellido}\\
+   Jorge Prado Novillo\par}
+  \vspace{1.1cm}
+  {Profesor: José Ramón Sánchez Palomares\par}
+  \vspace{0.25cm}
+  {Repositorio: \repo\par}
+  \vspace{0.5cm}
+  {Diciembre de 2026\par}
+\end{titlepage}
+
+% =============================================================================
+\section{Descripción general}
+% =============================================================================
+
+\textbf{QR Stream} es una aplicación Android que transmite vídeo de un móvil a otro
+\emph{sin ninguna red}: ni Wi-Fi, ni Bluetooth, ni datos móviles. El único canal
+de comunicación es la luz. El dispositivo \textbf{emisor} captura imágenes con su
+cámara, las comprime, las codifica en un código QR y lo muestra en pantalla. El
+dispositivo \textbf{receptor} apunta su cámara a esa pantalla, lee el QR y
+reconstruye la imagen. El emisor cambia el QR periódicamente, de modo que el
+receptor reproduce una secuencia de imágenes, es decir, un vídeo
+(figura~\ref{fig:montaje}).
+
+\begin{figure}[ht]
+  \centering
+  \foto{montaje}{0.78\textwidth}{5.2cm}{Foto real del montaje: el móvil EMISOR
+  (izquierda) mostrando el QR y el móvil RECEPTOR (derecha) apuntándole con la
+  cámara y mostrando la imagen recibida. Que se vea la escena que se está grabando.}
+  \caption{Montaje de la aplicación: el emisor muestra el QR y el receptor lo lee y
+  reconstruye la imagen.}
+  \label{fig:montaje}
+\end{figure}
+
+El vídeo es un \emph{dato multimedia continuo}~\cite{t1}: depende del tiempo y
+plantea requisitos de retardo, ancho de banda y calidad de servicio que no tienen
+los datos estáticos. Según la clasificación de servicios multimedia del
+Tema~1~\cite{t1}, QR Stream se comporta como un servicio de \emph{broadcasting
+convencional}: es unidireccional, funciona en tiempo real y es punto a multipunto,
+ya que cualquier número de receptores puede leer la misma pantalla a la vez. La
+recepción es abierta: basta un dispositivo compatible, sin conexión bidireccional.
+La gran diferencia con la difusión de televisión es el ancho de banda del canal:
+un QR transporta como mucho unos 2,9~kB. Eso obliga a una \textbf{compresión muy
+agresiva} (factores de compresión de 20:1 a 35:1, en torno a 1~bit por píxel) y a
+cuidar especialmente la codificación de canal. Estas decisiones son el núcleo de
+la práctica.
+
+La aplicación está escrita en Java para Android (API~24 o superior) y usa tres
+librerías externas: \textbf{CameraX}~\cite{camerax} para la captura de vídeo,
+\textbf{ZXing}~\cite{zxing} para generar los QR y \textbf{ML Kit}~\cite{mlkit}
+para leerlos.
+
+% =============================================================================
+\section{Requisitos de la aplicación}
+% =============================================================================
+
+\subsection{Requisitos funcionales}
+\begin{description}[leftmargin=1.05cm,style=sameline]
+  \item[RF1] Elegir el rol del dispositivo (emisor o receptor) desde una pantalla
+    principal, solicitando el permiso de cámara cuando haga falta.
+  \item[RF2] El emisor captura vídeo con la cámara trasera y genera periódicamente
+    un QR que contiene el fotograma actual comprimido.
+  \item[RF3] El usuario del emisor puede ajustar en tiempo real la tasa de
+    fotogramas, la resolución espacial, la capacidad del canal (tamaño máximo del
+    QR) y el códec (WebP o JPEG).
+  \item[RF4] El emisor ajusta automáticamente la cuantificación para aprovechar al
+    máximo la capacidad del canal.
+  \item[RF5] El receptor detecta el QR, comprueba la integridad de la trama,
+    decodifica la imagen y la muestra.
+  \item[RF6] El receptor descarta tramas repetidas, ajenas o corruptas y cuenta las
+    perdidas.
+  \item[RF7] Ambas pantallas muestran medidas de compresión y de transmisión en
+    tiempo real.
+\end{description}
+
+\subsection{Requisitos no funcionales}
+\begin{description}[leftmargin=1.05cm,style=sameline]
+  \item[RNF1] Funcionar sin conexión de red de ningún tipo.
+  \item[RNF2] Fiabilidad: cada fotograma debe caber siempre en la capacidad del canal
+    elegida.
+  \item[RNF3] Integridad: nunca mostrar una imagen corrupta.
+  \item[RNF4] Retardo bajo: el receptor debe mostrar siempre el fotograma más
+    reciente, sin acumular retraso.
+  \item[RNF5] Compatibilidad: Android 7.0 (API~24) o superior con cámara trasera.
+\end{description}
+
+\subsection{Correspondencia con los aspectos exigidos en el enunciado}
+
+\begin{table}[ht]
+  \centering\footnotesize
+  \begin{tabularx}{\textwidth}{@{}l X@{}}
+    \toprule
+    \textbf{Aspecto} & \textbf{Cómo lo cubre QR Stream} \\
+    \midrule
+    Comunicación & Canal óptico pantalla$\rightarrow$cámara con codificación de canal
+      (QR con corrección de errores) y una trama propia con referencia temporal y
+      detección de errores. \\
+    Compresión & Remuestreo espacial con filtro anti-aliasing y compresión híbrida
+      con pérdidas (WebP/JPEG) con control de caudal. \\
+    Visualización / reproducción & El receptor reproduce la secuencia en tiempo
+      real; el emisor muestra la vista previa de la cámara y el QR. \\
+    Interacción & Parámetros de codificación ajustables en tiempo real; interacción
+      hardware entre la cámara y la pantalla de dos dispositivos. \\
+    Descarga / actualización & El receptor descarga las imágenes del emisor a
+      través del canal óptico y actualiza la imagen mostrada con cada trama nueva. \\
+    \bottomrule
+  \end{tabularx}
+  \caption{Aspectos del enunciado y su cobertura.}
+\end{table}
+
+% =============================================================================
+\section{Decisiones y justificación de diseño e implementación}
+% =============================================================================
+
+\subsection{Arquitectura: un sistema de comunicación de Shannon}
+
+La aplicación reproduce el modelo de canal de comunicación de
+Shannon~\cite{t2,shannon}:
+\emph{fuente $\rightarrow$ codificador $\rightarrow$ canal con ruido
+$\rightarrow$ decodificador $\rightarrow$ destino}. La fuente es la cámara del
+emisor. La codificación tiene dos etapas: una \emph{de fuente}, que comprime la
+imagen eliminando redundancia, y otra \emph{de canal}, que la adapta al medio y
+la protege frente a errores. El canal es la luz entre la pantalla y la cámara del
+receptor. Su ruido no son bits cambiados, sino desenfoque, reflejos, iluminación
+y perspectiva. La figura~\ref{fig:pipeline} muestra la cadena completa.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[
+  node distance=3mm and 3.8mm,
+  box/.style={draw,rounded corners=2pt,align=center,font=\scriptsize,
+    minimum height=9.5mm,text width=17mm,fill=#1},
+  box/.default=white,
+  arr/.style={-{Stealth[length=2mm]},thick},
+  br/.style={decorate,decoration={brace,amplitude=4pt,raise=2pt},black!60}]
+  % Emisor
+  \node[box=green!8] (cam) {\textbf{Fuente}\\Cámara\\RGB 24 bits};
+  \node[box=green!8,right=of cam] (down) {Remuestreo\\espacial +\\anti-aliasing};
+  \node[box=green!8,right=of down] (enc) {WebP/JPEG\\control de\\caudal (CBR)};
+  \node[box=green!8,right=of enc] (b45) {Base45 +\\trama\\(id, CRC)};
+  \node[box=green!8,right=of b45] (qr) {QR con\\corrección\\de errores};
+  % Receptor
+  \node[box=blue!7,below=14mm of qr] (cam2) {Cámara\\1600$\times$1200\\(muestreo)};
+  \node[box=blue!7,left=of cam2] (mlkit) {Lectura y\\corrección\\del QR};
+  \node[box=blue!7,left=of mlkit] (crc) {Trama:\\CRC, id,\\ocultación};
+  \node[box=blue!7,left=of crc] (d45) {Base45\\$\rightarrow$ bytes};
+  \node[box=blue!7,left=of d45] (bmp) {Decodificar\\imagen};
+  \node[box=blue!7,left=of bmp] (iv) {\textbf{Destino}\\Pantalla};
+  \draw[arr] (cam)--(down); \draw[arr] (down)--(enc); \draw[arr] (enc)--(b45);
+  \draw[arr] (b45)--(qr);
+  \draw[arr,dashed,orange!80!black,line width=1.2pt] (qr) -- node[right,font=\scriptsize,align=left]{canal\\óptico\\(ruido)} (cam2);
+  \draw[arr] (cam2)--(mlkit); \draw[arr] (mlkit)--(crc); \draw[arr] (crc)--(d45);
+  \draw[arr] (d45)--(bmp); \draw[arr] (bmp)--(iv);
+  \draw[br] (down.north west) -- (enc.north east) node[midway,above=5pt,font=\scriptsize]{codificación de fuente};
+  \draw[br] (b45.north west) -- (qr.north east) node[midway,above=5pt,font=\scriptsize]{codificación de canal};
+  \draw[br] (mlkit.south east) -- (d45.south west) node[midway,below=5pt,font=\scriptsize]{decodificación de canal};
+  \draw[br] (bmp.south east) -- (bmp.south west) node[midway,below=5pt,font=\scriptsize]{dec.\ de fuente};
+  \node[font=\footnotesize\bfseries,green!40!black,above=6mm of cam.north west,anchor=south west] {EMISOR};
+  \node[font=\footnotesize\bfseries,blue!50!black,below=6mm of iv.south west,anchor=north west] {RECEPTOR};
+\end{tikzpicture}
+\caption{Cadena de extremo a extremo según el modelo de canal de Shannon.}
+\label{fig:pipeline}
+\end{figure}
+
+\subsection{Digitalización y remuestreo espacial}
+
+La cámara entrega cada fotograma ya digitalizado: muestreado espacialmente,
+cuantificado a 8~bits por componente y en RGB de 24~bits por píxel~\cite{t1}. Un
+fotograma de $96\times96$ ocupa $96\cdot96\cdot24 = 221\,184$~bits, así que a
+1~fotograma/s el \emph{bit rate} sin comprimir sería de 221~kbit/s, muy lejos de
+lo que admite el canal (tabla~\ref{tab:presupuesto}). La primera reducción es la
+de resolución espacial: el fotograma de la cámara (relación de aspecto 4:3) se
+recorta por el centro a un cuadrado, para no deformar la imagen, y se reduce a
+la resolución elegida (de $48\times48$ a $160\times160$).
+
+Reducir la resolución es \textbf{remuestrear} la imagen a una frecuencia de
+muestreo menor. Por el teorema de Nyquist~\cite{t1}, el detalle de la imagen
+original que supere la mitad de la nueva frecuencia de muestreo no se puede
+representar y aparece como \emph{aliasing}: patrones falsos, bordes dentados y
+ruido. La solución teórica es aplicar un \textbf{filtro anti-aliasing}
+(paso bajo) antes de muestrear. La aplicación lo implementa reduciendo la imagen
+a la mitad en varios pasos: en cada paso, cada píxel nuevo promedia un
+bloque de $2\times2$, lo que actúa como paso bajo. Reducir de 480 a 96 píxeles en
+un solo paso, como hacía la primera versión, muestrea sin filtrar. El aliasing
+no solo se ve peor: además añade componentes de alta frecuencia que después la
+DCT convierte en coeficientes no nulos, y codificarlos cuesta bits.
+
+\subsection{Compresión de la imagen: codificación híbrida con pérdidas}
+
+\paragraph{JPEG.} Es la referencia del temario para imágenes fijas de tono
+continuo~\cite{t4,jpeg} y un ejemplo de codificación híbrida~\cite{t2}. Convierte
+RGB a YCbCr y submuestrea la crominancia, aprovechando que el ojo es más sensible
+a la luminancia. Después divide la imagen en bloques de $8\times8$, aplica la DCT
+y cuantifica los coeficientes (con más pérdida en las frecuencias altas).
+Finalmente codifica el coeficiente DC de forma diferencial y los AC en zigzag con
+RLE y Huffman. El parámetro \emph{calidad} de Android escala las tablas de
+cuantificación: controla el compromiso entre tamaño y distorsión.
+
+Con presupuestos de unos 1000~bytes aparecen dos problemas. El primero es que
+una imagen de $96\times96$ solo tiene $12\times12$ bloques de $8\times8$, así que
+con cuantificación fuerte el \textbf{efecto de bloques}~\cite{t4} es muy visible.
+El segundo es que cada archivo JPEG incluye en su cabecera las tablas de
+cuantificación y de Huffman. Como en los \emph{modelos semiadaptativos} del
+Tema~2~\cite{t2}, el modelo se transmite junto con los datos, y \emph{``el envío
+del modelo consume espacio adicional''}. Hemos medido 625~bytes de cabecera en un
+JPEG de $96\times96$: a calidad 15 el archivo completo ocupa 1040~bytes, de modo
+que el \textbf{60\,\%} del canal se iría en el modelo.
+
+\paragraph{WebP.} El modo con pérdidas de WebP~\cite{webp} es la codificación
+\emph{intra-cuadro} del códec de vídeo VP8~\cite{vp8}, sucesor del VP7 que aparece
+entre los estándares del Tema~1. Se basa en los mismos principios del temario,
+pero con herramientas más eficientes:
+\begin{itemize}
+  \item YCbCr con submuestreo 4:2:0.
+  \item \textbf{Predicción} de cada bloque a partir de los vecinos ya codificados,
+    de modo que solo se transforma el error de predicción (codificación híbrida
+    predicción--transformación~\cite{t3}).
+  \item Transformada de tipo DCT sobre bloques de $4\times4$ y cuantificación.
+  \item \textbf{Codificación aritmética}~\cite{t3}, más cercana a la entropía que
+    Huffman. Sus tablas de probabilidad por defecto ya las conoce el
+    decodificador, así que no hay que transmitir el modelo: la cabecera ocupa
+    unos 30~bytes.
+  \item Un \textbf{filtro de suavizado} entre bloques, solución del Tema~4 contra
+    el efecto de bloques.
+\end{itemize}
+Por todo ello WebP es el códec por defecto. JPEG sigue disponible con un botón
+para comparar ambos en directo (figura~\ref{fig:codecs}).
+
+\paragraph{Una sola cuantificación.} La primera versión comprimía el fotograma
+completo a JPEG, lo decodificaba, lo reducía y lo volvía a comprimir. Cada
+cuantificación introduce un error $e = x - Q(x)$ irreversible~\cite{t3}, y al
+cuantificar dos veces los errores se acumulan. Ahora la imagen se captura en
+RGBA sin pérdidas hasta el final y se cuantifica una única vez.
+
+\subsection{Control de caudal}
+
+Cada fotograma tiene que caber en un QR de capacidad fija: el canal impone un
+\textbf{caudal constante por fotograma}. Es la situación de la codificación
+\textbf{CBR} (\emph{Constant Bit Rate}) del Tema~4~\cite{t4}: el caudal se fija de
+antemano y se ajusta dinámicamente el factor de cuantificación, de modo que la
+calidad varía con la complejidad de la escena. En términos del Tema~3~\cite{t3},
+es el criterio de diseño del cuantificador \emph{``minimizar la distorsión dada
+una longitud promedio''}.
+
+El tamaño comprimido decrece prácticamente de forma monótona al bajar la calidad
+(curva \emph{rate--distortion}~\cite{t1}). Por eso el emisor realiza una búsqueda
+binaria sobre la calidad (de 5 a 95) para hallar la más alta que cabe en el
+presupuesto (unas 7 compresiones de una imagen diminuta). Si ni a calidad mínima
+cabe, reduce la resolución un 25\,\% hasta una cota inferior de $24\times24$~px:
+
+\begin{lstlisting}[language=Java]
+while (true) {
+    int lo = 5, hi = 95; byte[] best = null;
+    while (lo <= hi) {                       // búsqueda binaria del factor de calidad
+        int q = (lo + hi) >>> 1;
+        byte[] data = compress(cur, q, webp);
+        if (data.length <= maxBytes) { best = data; lo = q + 1; } else hi = q - 1;
+    }
+    if (best != null) return new Encoded(best, bestQ, cur.getWidth());
+    int next = cur.getWidth() * 3 / 4;
+    if (next < MIN_RESOLUTION) return null;  // cota mínima: 24x24 px
+    cur = replace(cur, Bitmap.createScaledBitmap(cur, next, next, true));
+}
+\end{lstlisting}
+
+Así nunca se genera un fotograma que exceda el QR (RNF2). En la primera versión la
+calidad se fijaba a mano y, si superaba la capacidad, el fotograma se perdía. La
+tabla~\ref{tab:presupuesto} muestra el presupuesto neto máximo $c_{\text{máx}}$
+para varias configuraciones, junto con las medidas del Tema~2~\cite{t2}. Siendo
+$o$ el tamaño original y $c$ el comprimido:
+\[
+  \text{FC}=\frac{o}{c}, \qquad
+  \text{TCR}=\frac{c}{o}\cdot100\,\%, \qquad
+  \text{CR}=\Big(1-\frac{c}{o}\Big)\cdot100\,\%, \qquad
+  \text{bpp}=\frac{8c}{W\cdot H}
+\]
+
+\begin{table}[ht]
+\centering\footnotesize
+\begin{tabular}{@{}ccrrrrrr@{}}
+\toprule
+\textbf{Resolución} & \textbf{QR} & \textbf{$o$ (B)} & \textbf{$c_{\text{máx}}$ (B)} &
+\textbf{FC} & \textbf{TCR} & \textbf{CR} & \textbf{bpp} \\
+\midrule
+$64\times64$   & v20 & 12\,288 &   821 & 15,0:1 & 6,68\,\% & 93,3\,\% & 1,60 \\
+$96\times96$   & v20 & 27\,648 &   821 & 33,7:1 & 2,97\,\% & 97,0\,\% & 0,71 \\
+$96\times96$   & v25 & 27\,648 & 1\,224 & 22,6:1 & 4,43\,\% & 95,6\,\% & 1,06 \\
+$128\times128$ & v30 & 49\,152 & 1\,668 & 29,5:1 & 3,39\,\% & 96,6\,\% & 0,81 \\
+$160\times160$ & v35 & 76\,800 & 2\,222 & 34,6:1 & 2,89\,\% & 97,1\,\% & 0,69 \\
+\bottomrule
+\end{tabular}
+\caption{Presupuesto neto por fotograma $c_{\text{máx}}$ (descontando los 16--18
+caracteres de cabecera y CRC de la trama \texttt{QV1}) según resolución y versión
+del QR. $o$ es RGB de 24~bits sin comprimir. A 1~fotograma/s, el \emph{bit rate}
+va de 6,6 a 17,8~kbit/s.}
+\label{tab:presupuesto}
+\end{table}
+
+Según la escala de bits por píxel del Tema~1~\cite{t1} (24~bpp sin comprimir,
+1--2~bpp alta compresión, menos de 1~bpp compresión muy agresiva), el canal QR
+obliga a trabajar entre la alta compresión y la compresión muy agresiva. Ahí es
+precisamente donde pesan la cabecera de JPEG y el efecto de bloques.
+
+\subsection{Codificación de canal: el QR}
+
+\paragraph{Capacidad del canal.} Un QR de versión $v$ tiene $17+4v$ módulos por
+lado~\cite{iso18004}. Cuanto mayor es la versión, más datos transporta, pero más
+pequeños son los módulos y más le cuesta a la cámara distinguirlos. En términos de
+Shannon~\cite{t2}, la versión fija el caudal $R$ por fotograma, y la capacidad $C$
+del canal óptico depende de factores físicos: resolución de la cámara, distancia,
+enfoque y reflejos. Si $R$ se acerca a $C$, aumentan los fallos de lectura. Por
+eso el usuario elige la versión máxima (10--40, por defecto 25) y la aplicación
+adapta todo lo demás a ella.
+
+\paragraph{Corrección de errores.} El QR incorpora corrección de errores Reed--Solomon,
+análogo a los bits de paridad BCH de H.261~\cite{t4}, con cuatro niveles
+(L = 7\,\%, M = 15\,\%, Q = 25\,\%, H = 30\,\%). En una pantalla con buen
+contraste el fallo típico no son módulos aislados dañados, sino no detectar el QR
+o verlo desenfocado, y eso no lo arregla la redundancia. Elegimos el nivel L para
+dedicar el máximo espacio a datos.
+
+\paragraph{Representación de los bytes: Base45 frente a Base64.} Un símbolo de un
+alfabeto de $N$ símbolos equiprobables aporta $\log_2 N$ bits de
+información~\cite{t2}. Base64~\cite{rfc4648} usa 64 símbolos (6~bits por carácter),
+pero al incluir minúsculas obliga al QR a usar el modo \emph{byte} (8~bits por
+carácter). El modo \emph{alfanumérico} del QR usa 45 símbolos y gasta 11~bits por
+pareja de caracteres (5,5~bits/carácter, frente a $\log_2 45 \approx 5{,}49$~bits).
+Base45~\cite{rfc9285} usa exactamente ese alfabeto y convierte 2~bytes en 3~caracteres:
+\[
+  \eta_{\text{Base64}} = \frac{6}{8} = 75\,\%, \qquad
+  \eta_{\text{Base45}} = \frac{16}{3 \cdot 5{,}5} \approx 97\,\%
+\]
+Con la misma versión de QR caben un \textbf{29\,\% más} de bytes
+(figura~\ref{fig:capacidad}): en versión 25 se pasa de 954 a 1235~bytes brutos
+(1224~bytes netos tras la cabecera \texttt{QV1}). Es una ganancia de calidad sin
+coste alguno en legibilidad.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.76\textwidth,height=4.7cm,
+  xlabel={Versión del QR (corrección L)},ylabel={Bytes brutos por QR},
+  xmin=10,xmax=40,ymin=0,ymax=3100,xtick={10,15,...,40},
+  grid=major,grid style={black!12},legend pos=north west,
+  legend style={font=\scriptsize,draw=black!30},tick label style={font=\scriptsize},
+  label style={font=\footnotesize},
+  yticklabel style={/pgf/number format/1000 sep={.}}]
+\addplot[black!45,dashed,thick] coordinates {(10,271)(15,520)(20,858)(25,1273)(30,1732)(35,2303)(40,2953)};
+\addlegendentry{Bytes sin conversión (límite teórico)}
+\addplot[blue!70!black,very thick,mark=*,mark size=1.5pt] coordinates {(10,263)(15,505)(20,832)(25,1235)(30,1680)(35,2234)(40,2864)};
+\addlegendentry{Base45, modo alfanumérico}
+\addplot[red!70!black,very thick,mark=square*,mark size=1.5pt] coordinates {(10,201)(15,390)(20,642)(25,954)(30,1299)(35,1725)(40,2214)};
+\addlegendentry{Base64, modo byte}
+\end{axis}
+\end{tikzpicture}
+\caption{Capacidad bruta de datos de imagen en un QR según la codificación (sin
+descontar los 11--12~B de cabecera y CRC; calculado con las tablas de ZXing).}
+\label{fig:capacidad}
+\end{figure}
+
+\paragraph{Muestreo del canal en el receptor.} La cámara del receptor
+\emph{muestrea} el QR, aplicando de nuevo Nyquist. El patrón más fino (módulos
+alternos blanco y negro) tiene periodo de 2~módulos; en la práctica, el desenfoque
+óptico, la perspectiva y el desalineamiento exigen 2--3 muestras por módulo. Con
+la resolución por defecto de CameraX ($640\times480$), un QR v25 (125~módulos con
+margen) ocupando el 60\,\% del lado corto recibe $0{,}6\cdot480/125\approx2{,}3$
+muestras/módulo, justo en el límite. Al subir el análisis a $1600\times1200$ pasan
+a unas 5,8 muestras por módulo, eliminando la principal causa de fallos.
+
+\subsection{Estructura de la trama y robustez frente a errores}
+
+\paragraph{Cabecera de trama.} Cada QR transporta
+\texttt{QV1:}\emph{id}\texttt{:}\emph{imagen}\texttt{:}\emph{CRC}, inspirada en
+el nivel de cuadro de H.261~\cite{t4}:
+\begin{itemize}
+  \item \texttt{QV1} actúa como \textbf{código de inicio} (PSC, \emph{Picture
+    Start Code}): identifica el flujo y descarta QR ajenos.
+  \item El \textbf{id} es la \textbf{referencia temporal} (TR, \emph{Temporal
+    Reference}): evita reprocesar el mismo QR decenas de veces por segundo y
+    permite contabilizar cuadros perdidos.
+  \item El \textbf{CRC32} detecta errores sobre el resto de la trama y va al final
+    para impedir que un lector recorte un espacio final de Base45 (RNF3).
+\end{itemize}
+
+\paragraph{Solo cuadros intra, ocultación de errores y asimetría.} Todos los
+cuadros se codifican como cuadros \textbf{I} independientes, al estilo de
+\textbf{Motion JPEG}~\cite{t4}. La codificación inter-cuadro (P/B) comprimiría más,
+pero es \emph{``más sensible a errores de transmisión''}~\cite{t4}: perder una
+referencia propagaría errores en un canal óptico con pérdidas frecuentes. Ante un
+cuadro perdido o corrupto, el receptor mantiene el último cuadro válido
+(\textbf{ocultación de errores}~\cite{t4}). Para garantizar bajo retardo (RNF4),
+ambas cámaras descartan tramas intermedias si el procesado se retrasa. Por último,
+el par es un \textbf{CODEC asimétrico}~\cite{t2}: el emisor asume el remuestreo,
+las $\approx7$ compresiones CBR y la generación del QR, mientras el receptor es
+ligero.
+
+\subsection{Evolución del proyecto y relación con el temario}
+
+La tabla~\ref{tab:evolucion} resume los problemas de la primera versión funcional
+y su solución; la tabla~\ref{tab:temario} los relaciona con los contenidos de la
+asignatura.
+
+\begin{table}[ht]
+\centering\footnotesize
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Problema en la primera versión} & \textbf{Solución} \\
+\midrule
+Calidad fija: si el fotograma excedía el canal, se perdía. &
+  Control de caudal CBR con búsqueda binaria de calidad. \\
+Muestreo del QR a $640\times480$ ($\approx$2,3 muestras/módulo). &
+  Análisis a $1600\times1200$ ($\approx$5,8 muestras/módulo). \\
+Conversión manual YCbCr 4:2:0 que ignoraba el relleno de filas. &
+  Captura directa en RGBA\_8888. \\
+Doble cuantificación (JPEG completo y luego miniatura). &
+  Una sola cuantificación al final de la cadena. \\
+JPEG con 625~B de cabecera (modelo transmitido en cada cuadro). &
+  WebP: predicción, codificación aritmética y cabecera $\approx$30~B. \\
+Base64 en modo byte del QR (75\,\% de eficiencia). & Base45 en modo alfanumérico (97\,\%). \\
+Imagen deformada de 4:3 a 1:1 y remuestreada sin filtrar. &
+  Recorte central y filtro anti-aliasing por reducción progresiva. \\
+Sin referencia temporal (mismo QR procesado $\approx$30 veces/s). &
+  Trama con id, descarte de duplicados y recuento de pérdidas. \\
+\bottomrule
+\end{tabularx}
+\caption{Problemas detectados en la primera versión y solución aplicada.}
+\label{tab:evolucion}
+\end{table}
+
+\begin{table}[ht]
+\centering\footnotesize
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{4.3cm} X c@{}}
+\toprule
+\textbf{Elemento de QR Stream} & \textbf{Concepto teórico} & \textbf{Tema} \\
+\midrule
+Tipo de servicio & Datos continuos; broadcasting convencional (unidireccional, punto a multipunto) & 1 \\
+Reducción de resolución & Muestreo espacial, Nyquist, filtro anti-aliasing & 1 \\
+Lectura del QR & Muestreo del canal, Nyquist & 1 \\
+WebP / JPEG & YCbCr 4:2:0, predicción, DCT, cuantificación, Huffman / aritmética, efecto de bloques & 1, 3, 4 \\
+Cabecera de JPEG & Coste de transmitir el modelo (modelos semiadaptativos) & 2 \\
+Calidad automática & CBR, mínima distorsión a longitud dada, curva R-D & 1, 3, 4 \\
+Medidas mostradas & FC, CR, bpp, tasa de recepción y fps & 1, 2 \\
+QR y Base45 & Modelo de canal de Shannon, información por símbolo, códigos correctores & 2, 4 \\
+Trama \texttt{QV1:id:...:CRC} & Código de inicio, referencia temporal, detección de errores & 4 \\
+Solo cuadros I & Intra frente a inter, Motion JPEG, propagación de errores & 4 \\
+Mantener el último cuadro & Ocultación de errores & 4 \\
+Emisor costoso, receptor ligero & CODEC asimétrico & 1, 2 \\
+Evaluación & MOS, técnica sin referencia (NR), \emph{blockiness} & 1 \\
+\bottomrule
+\end{tabularx}
+\caption{Conceptos del temario aplicados en el proyecto.}
+\label{tab:temario}
+\end{table}
+
+\subsection{Pruebas y evaluación}
+
+\paragraph{Pruebas unitarias.} \texttt{QrFrameCodecTest} (JUnit) verifica Base45
+con los vectores de prueba del RFC~9285, cargas aleatorias, rechazo de tramas
+corruptas o inválidas y exactitud del presupuesto de bytes frente al codificador
+de ZXing para todas las versiones de QR de la 10 a la 40.
+
+\paragraph{Pruebas en dispositivos.} \pendiente{Rellenar con medidas reales:
+transmitir 30--60~s por configuración y anotar q, c, bpp y FC del emisor, y
+recepción y fps del receptor.} Dispositivos: emisor \pendiente{modelo}, receptor
+\pendiente{modelo}, intervalo \pendiente{1~s}, distancia \pendiente{$\approx$20~cm}.
+
+Para la calidad visual usamos el \textbf{MOS} (\emph{Mean Opinion Score})~\cite{t1}.
+Como el receptor no dispone de la imagen original, una métrica con referencia
+completa (FR) como PSNR no es aplicable allí; se trata de evaluación \emph{sin
+referencia} (NR). \pendiente{N} observadores puntuaron cada configuración de 1
+(mala) a 5 (excelente).
+
+\begin{table}[ht]
+\centering\footnotesize
+\setlength{\tabcolsep}{3.8pt}
+\begin{tabular}{@{}cccccccccc@{}}
+\toprule
+\textbf{Resol.} & \textbf{QR} & \textbf{Códec} & \textbf{q} & \textbf{c (B)} &
+\textbf{bpp} & \textbf{FC} & \textbf{Recep.} & \textbf{fps} & \textbf{MOS} \\
+\midrule
+$96^2$  & v20 & WebP & \pendiente{} & \pendiente{} & \pendiente{} & \pendiente{} & \pendiente{} & \pendiente{} & \pendiente{} \\
+$96^2$  & v25 & WebP & \pendiente{} & \pendiente{} & \pendiente{} & \pendiente{} & \pendiente{} & \pendiente{} & \pendiente{} \\
+$96^2$  & v25 & JPEG & \pendiente{} & \pendiente{} & \pendiente{} & \pendiente{} & \pendiente{} & \pendiente{} & \pendiente{} \\
+$128^2$ & v30 & WebP & \pendiente{} & \pendiente{} & \pendiente{} & \pendiente{} & \pendiente{} & \pendiente{} & \pendiente{} \\
+$160^2$ & v35 & WebP & \pendiente{} & \pendiente{} & \pendiente{} & \pendiente{} & \pendiente{} & \pendiente{} & \pendiente{} \\
+\bottomrule
+\end{tabular}
+\caption{Resultados experimentales en dispositivos reales.}
+\label{tab:pruebas}
+\end{table}
+
+\pendiente{Comentar en 3--4 líneas: versión a partir de la cual cae la tasa de
+recepción ($R$ se acerca a $C$), mejora de MOS de WebP frente a JPEG con los mismos
+bytes y configuración de mejor compromiso.}
+
+\begin{figure}[ht]
+  \centering
+  \begin{subfigure}[t]{0.42\textwidth}\centering
+    \foto{comparativa-jpeg}{\textwidth}{5.0cm}{Captura del RECEPTOR con el emisor
+    en 96$\times$96, QR máx.\ v25, códec \textbf{JPEG}. Misma escena que la de al lado.}
+    \caption{JPEG}
+  \end{subfigure}\hspace{0.05\textwidth}%
+  \begin{subfigure}[t]{0.42\textwidth}\centering
+    \foto{comparativa-webp}{\textwidth}{5.0cm}{Captura del RECEPTOR con el emisor
+    en 96$\times$96, QR máx.\ v25, códec \textbf{WebP}. Misma escena que la de al lado.}
+    \caption{WebP}
+  \end{subfigure}
+  \caption{Imagen recibida con el mismo presupuesto de bytes (QR v25) y ambos
+  códecs. Con JPEG se aprecia claramente el efecto de bloques.}
+  \label{fig:codecs}
+\end{figure}
+
+% =============================================================================
+\section{Conclusiones}
+% =============================================================================
+
+Hemos construido un sistema de comunicación multimedia completo que funciona sin
+ninguna red, usando únicamente pantalla y cámara. En un canal tan estrecho, los
+conceptos teóricos se traducen en mejoras directamente medibles:
+\begin{itemize}
+  \item El \textbf{filtro anti-aliasing} evita gastar bits en frecuencias falsas.
+  \item El \textbf{coste de transmitir el modelo} explica por qué JPEG pierde frente
+    a WebP en imágenes de $\approx$1~kB.
+  \item El \textbf{control de caudal CBR} transforma un parámetro frágil en uno
+    que aprovecha al máximo el canal sin perder tramas por desbordamiento.
+  \item Ajustar la codificación al alfabeto del canal (Base45) aporta un 29\,\%
+    más de capacidad sin degradar la legibilidad.
+  \item El \textbf{teorema de Nyquist}, aplicado al receptor, resolvió la causa
+    principal de los fallos de lectura.
+\end{itemize}
+
+\paragraph{Limitaciones.} La capacidad óptica restringe la imagen a
+96--160~píxeles, en torno a 1~bpp y pocos cuadros por segundo, lejos de los
+15--20~fps del vídeo convencional del Tema~1. Al emplear solo cuadros intra no se
+explota la redundancia temporal, y la lectura sigue siendo sensible a reflejos,
+iluminación y enfoque.
+
+\paragraph{Trabajo futuro.}
+\begin{itemize}
+  \item \textbf{Codificación inter-cuadro con GOP}: cuadros P que envíen solo el
+    residuo respecto al anterior, intercalando cuadros I periódicos para limitar
+    la propagación de errores (como exige DVB, al menos cada 500~ms).
+  \item \textbf{Escalabilidad}: separar cada cuadro en capa base y capa de mejora
+    en QR distintos (escalabilidad SNR), mostrando al menos la base ante pérdidas.
+  \item \textbf{Transformada wavelet} (JPEG~2000), que evita el efecto de bloques
+    en compresiones agresivas e integra control de caudal nativo.
+  \item \textbf{Métricas FR en el emisor}: calcular PSNR y SSIM entre la imagen
+    reducida y la comprimida para trazar las curvas R-D de cada códec.
+  \item Grabación local de la secuencia recibida en la galería del dispositivo.
+\end{itemize}
+
+% =============================================================================
+\section{Bibliografía}
+\begingroup
+\renewcommand{\section}[2]{}
+\begin{thebibliography}{99}
+\setlength{\itemsep}{0.8pt}\footnotesize
+\bibitem{t1} J.~R.~Sánchez Palomares. \emph{Multimedia. Tema 1: Conceptos básicos
+  sobre multimedia e hipermedia}. Universidad de Castilla-La Mancha, curso 2026/27.
+\bibitem{t2} J.~R.~Sánchez Palomares. \emph{Multimedia. Tema 2: Conceptos básicos
+  sobre compresión de datos}. UCLM, curso 2026/27.
+\bibitem{t3} J.~R.~Sánchez Palomares. \emph{Multimedia. Tema 3: Algoritmos de
+  compresión sin pérdida y con pérdida}. UCLM, curso 2026/27.
+\bibitem{t4} J.~R.~Sánchez Palomares. \emph{Multimedia. Tema 4: Estándares de
+  compresión en multimedia}. UCLM, curso 2026/27.
+\bibitem{shannon} C.~E.~Shannon. A Mathematical Theory of Communication. \emph{Bell
+  System Technical Journal}, 27:379--423, 623--656, 1948.
+\bibitem{jpeg} ITU-T Rec.\ T.81 | ISO/IEC 10918-1. \emph{Digital compression and
+  coding of continuous-tone still images}. 1992.
+\bibitem{vp8} J.~Bankoski et al. \emph{RFC 6386: VP8 Data Format and Decoding
+  Guide}. IETF, 2011. \url{https://www.rfc-editor.org/rfc/rfc6386}
+\bibitem{webp} Google. \emph{WebP: compression techniques}.
+  \url{https://developers.google.com/speed/webp/docs/compression}
+\bibitem{iso18004} ISO/IEC 18004:2015. \emph{QR Code bar code symbology
+  specification}. ISO, 2015.
+\bibitem{rfc9285} P.~Fältström, F.~Ljunggren, D.~W.~van~Gulik. \emph{RFC 9285: The
+  Base45 Data Encoding}. IETF, 2022.
+\bibitem{rfc4648} S.~Josefsson. \emph{RFC 4648: The Base16, Base32, and Base64 Data
+  Encodings}. IETF, 2006.
+\bibitem{camerax} Android Developers. \emph{CameraX}.
+  \url{https://developer.android.com/media/camera/camerax}
+\bibitem{mlkit} Google. \emph{ML Kit: Barcode scanning}.
+  \url{https://developers.google.com/ml-kit/vision/barcode-scanning}
+\bibitem{zxing} ZXing (``Zebra Crossing''). \url{https://github.com/zxing/zxing}
+\end{thebibliography}
+\endgroup
+
+% =============================================================================
+\section{Manual de instalación y ejecución}
+% =============================================================================
+
+\subsection{Requisitos}
+\begin{itemize}
+  \item Dos dispositivos Android 7.0 (API~24) o superior con cámara trasera (uno
+    como emisor y otro como receptor).
+  \item Para compilar desde código fuente: JDK~17 o superior y Android SDK
+    (\emph{command line tools} o Android Studio).
+\end{itemize}
+
+\subsection{Instalación rápida mediante APK}
+\begin{enumerate}
+  \item Descargar \texttt{app-debug.apk} desde la sección \emph{Releases} del
+    repositorio (\repo) y copiarlo a ambos dispositivos.
+  \item Abrirlo desde el gestor de archivos y permitir la instalación de
+    aplicaciones de origen desconocido si Android lo solicita.
+  \item Conceder el permiso de cámara al pulsar \emph{EMISOR} o \emph{RECEPTOR}.
+\end{enumerate}
+
+\subsection{Compilación desde el código fuente}
+En Linux, con el SDK instalado en \texttt{\textasciitilde/Android/Sdk}:
+\begin{lstlisting}[language=bash]
+git clone https://github.com/jorgeeprado/qr-video-streaming.git
+cd qr-video-streaming
+echo "sdk.dir=$HOME/Android/Sdk" > local.properties
+yes | ~/Android/Sdk/cmdline-tools/latest/bin/sdkmanager --licenses
+chmod +x gradlew
+./gradlew assembleDebug      # genera app/build/outputs/apk/debug/app-debug.apk
+./gradlew test               # ejecuta las pruebas unitarias de QrFrameCodecTest
+\end{lstlisting}
+Con Android Studio basta con abrir la carpeta del proyecto y pulsar \emph{Run} con
+el móvil conectado por USB.
+
+% =============================================================================
+\section{Manual de usuario}
+% =============================================================================
+
+\subsection{Pantalla principal}
+Al abrir la aplicación se elige el rol del dispositivo mediante una de las dos
+tarjetas: \textbf{EMISOR} (captura y transmite) o \textbf{RECEPTOR} (escanea y
+reconstruye la imagen), solicitando permiso de cámara la primera vez.
+
+\begin{figure}[ht]
+  \centering
+  \begin{subfigure}[t]{0.31\textwidth}\centering
+    \foto{menu}{\textwidth}{6.0cm}{Captura de la pantalla principal con las
+    tarjetas EMISOR y RECEPTOR.}
+    \caption{Pantalla principal}\label{fig:menu}
+  \end{subfigure}\hfill
+  \begin{subfigure}[t]{0.31\textwidth}\centering
+    \foto{emisor}{\textwidth}{6.0cm}{Captura del EMISOR transmitiendo: QR en
+    pantalla, estadísticas arriba y controles abajo.}
+    \caption{Emisor}\label{fig:emisor}
+  \end{subfigure}\hfill
+  \begin{subfigure}[t]{0.31\textwidth}\centering
+    \foto{receptor}{\textwidth}{6.0cm}{Captura del RECEPTOR recibiendo: vista de
+    la cámara arriba, imagen recibida abajo y estado ``QR OK'' en verde.}
+    \caption{Receptor}\label{fig:receptor}
+  \end{subfigure}
+  \caption{Pantallas principales de la aplicación.}
+\end{figure}
+
+\subsection{Emisor}
+La pantalla del emisor (figura~\ref{fig:emisor}) se divide en cuatro zonas:
+\begin{itemize}
+  \item \textbf{Medidas} (arriba a la izquierda): códec, resolución, calidad
+    elegida y bytes; versión, tamaño y caracteres del QR; cuadros emitidos; y
+    métricas de compresión (FC, bpp y CR).
+  \item \textbf{Vista previa} (arriba a la derecha): encuadre cuadrado capturado.
+  \item \textbf{Código QR} (centro): cuadro actual listo para lectura.
+  \item \textbf{Controles} (abajo): \emph{Intervalo} (0,25--5~s),
+    \emph{Resolución} ($48\times48$ a $160\times160$~px), \emph{QR máx.}
+    (versiones 10--40, con aviso de dificultad por encima de v30), botón de
+    \emph{Códec} (WebP/JPEG) y botón \emph{Iniciar / Detener}.
+\end{itemize}
+
+\subsection{Receptor}
+En la mitad superior aparece la cámara con un recuadro guía; en la inferior, el
+último cuadro recibido (figura~\ref{fig:receptor}). Debajo se muestran el
+identificador, tamaño, bytes y fps suavizados; los cuadros recibidos, perdidos y
+porcentaje de recepción; la hora del último cuadro; y el estado:
+\textcolor{ForestGreen}{\textbf{QR OK}},
+\textcolor{orange}{\textbf{QR no válido}} o
+\textcolor{RoyalBlue}{\textbf{Buscando QR}}.
+
+\subsection{Consejos de uso}
+\begin{enumerate}
+  \item Abrir el emisor en un móvil y el receptor en el otro, y pulsar
+    \emph{Iniciar} en el emisor.
+  \item Acercar el receptor hasta que el QR ocupe buena parte del recuadro guía,
+    evitando reflejos. Si no enfoca, tocar la vista previa para reenfocar.
+  \item Empezar con los valores por defecto ($96\times96$, QR~v25, 1~s). Si
+    fallan lecturas, bajar la versión máxima; si lee con holgura, subir versión o
+    resolución para ganar detalle, o reducir el intervalo para ganar fluidez.
+\end{enumerate}
+
+\end{document}

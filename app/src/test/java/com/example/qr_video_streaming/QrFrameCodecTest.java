@@ -25,6 +25,7 @@ public class QrFrameCodecTest {
 
     @Test
     public void base45_rejectsInvalid() {
+        assertNull(QrFrameCodec.base45Decode(null));
         assertNull(QrFrameCodec.base45Decode("A"));      // longitud % 3 == 1
         assertNull(QrFrameCodec.base45Decode("ab"));     // minúsculas no pertenecen al alfabeto
         assertNull(QrFrameCodec.base45Decode("GGW"));    // 65536 > 0xFFFF
@@ -57,6 +58,12 @@ public class QrFrameCodecTest {
         assertNull(QrFrameCodec.parseFrame(text.substring(0, text.length() - 1)));
         assertNull(QrFrameCodec.parseFrame("https://example.com"));
         assertNull(QrFrameCodec.parseFrame(null));
+    }
+
+    @Test
+    public void frame_rejectsNegativeId() {
+        String text = QrFrameCodec.buildFrame(-1, new byte[]{1, 2, 3});
+        assertNull(QrFrameCodec.parseFrame(text));
     }
 
     @Test

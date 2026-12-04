@@ -56,6 +56,7 @@ public final class QrFrameCodec {
 
         try {
             int id = Integer.parseInt(text.substring(PREFIX.length(), idEnd));
+            if (id < 0) return null;
             byte[] payload = base45Decode(text.substring(idEnd + 1, crcSep));
             return payload == null ? null : new Frame(id, payload);
         } catch (NumberFormatException e) {
@@ -101,7 +102,7 @@ public final class QrFrameCodec {
 
     /** Devuelve null si la cadena no es Base45 válido. */
     public static byte[] base45Decode(String s) {
-        if (s.length() % 3 == 1) return null;
+        if (s == null || s.length() % 3 == 1) return null;
         ByteArrayOutputStream out = new ByteArrayOutputStream((s.length() / 3) * 2 + 1);
         int i = 0;
         for (; i + 2 < s.length(); i += 3) {
