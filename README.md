@@ -34,3 +34,7 @@ En Windows también puedes ejecutar `.\gradlew.bat test` y `.\gradlew.bat assemb
 
 - Las pruebas unitarias (`QrFrameCodecTest`) verifican la codificación/decodificación Base45 (vectores RFC 9285), cálculo de capacidad y validación/rechazo de tramas corruptas o inválidas.
 - El APK generado se guarda en `app/build/outputs/apk/debug/app-debug.apk`.
+
+## Trabajo teórico
+
+La memoria, el código fuente LaTeX y la presentación del trabajo teórico sobre **H.264 / MPEG-4 AVC** (Grupo 08) se encuentran en [`trabajo-teorico/`](trabajo-teorico/).

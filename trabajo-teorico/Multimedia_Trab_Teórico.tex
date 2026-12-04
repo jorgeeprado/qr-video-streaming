@@ -1,0 +1,1046 @@
+% =====================================================================
+%  Trabajo teórico de Multimedia - Curso 2026/27
+%  Tema: El estándar H.264 / MPEG-4 AVC
+%  Compilar con pdflatex (dos pasadas para el índice y las referencias)
+% =====================================================================
+\documentclass[10pt,a4paper]{article}
+
+% ---------- Datos del grupo -------------------------------------------
+\newcommand{\autorA}{Raúl Ramírez Marchante}
+\newcommand{\autorB}{Jorge Prado Novillo}
+\newcommand{\grupo}{08}
+% ----------------------------------------------------------------------
+
+\usepackage{iftex}
+\ifpdftex
+  \usepackage[utf8]{inputenc}
+  \usepackage[T1]{fontenc}
+\fi
+\usepackage{lmodern}
+\usepackage[spanish,es-noshorthands,es-tabla,es-nodecimaldot]{babel}
+\usepackage[a4paper,margin=2.0cm,top=2.1cm,bottom=2.1cm]{geometry}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs,tabularx,multirow,array}
+\usepackage[table]{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,babel}
+\usepackage{listings}
+\usepackage{enumitem}
+\usepackage{caption}
+\usepackage{fancyhdr}
+\usepackage[hidelinks]{hyperref}
+
+\definecolor{azuluclm}{RGB}{0,0,102}
+\definecolor{fondocod}{RGB}{245,245,245}
+
+\addto\captionsspanish{\renewcommand{\refname}{Bibliografía}}
+\captionsetup{font=small,labelfont=bf,skip=4pt}
+\setlist{itemsep=1.5pt,topsep=2.5pt,parsep=0pt}
+\setlength{\parskip}{2pt}
+
+\lstset{
+  basicstyle=\ttfamily\footnotesize,
+  backgroundcolor=\color{fondocod},
+  frame=single, rulecolor=\color{gray!60},
+  breaklines=true, columns=fullflexible,
+  keepspaces=true, showstringspaces=false,
+  xleftmargin=4pt, xrightmargin=4pt,
+  aboveskip=4pt, belowskip=4pt
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small Multimedia -- Trabajo teórico}
+\fancyhead[R]{\small H.264 / MPEG-4 AVC}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\setlength{\headheight}{14pt}
+
+\tikzset{
+  blk/.style={draw, rounded corners=2pt, fill=azuluclm!6, minimum height=0.78cm,
+              minimum width=1.6cm, align=center, font=\footnotesize},
+  sumn/.style={draw, circle, inner sep=0pt, minimum size=0.5cm, font=\small},
+  flecha/.style={-{Stealth[length=2.2mm]}, thick}
+}
+
+\begin{document}
+
+% =====================================================================
+%  PORTADA
+% =====================================================================
+\begin{titlepage}
+  \centering
+  {\large Universidad de Castilla-La Mancha\\[2pt]
+  Escuela Superior de Informática de Ciudad Real\\[2pt]
+  Grado en Ingeniería Informática}\\[2.2cm]
+
+  {\Large\textsc{Multimedia}}\\[4pt]
+  {\large Trabajo teórico -- Curso 2026/27}\\[1.6cm]
+
+  \rule{\linewidth}{1pt}\\[10pt]
+  {\Huge\bfseries\color{azuluclm} H.264 / MPEG-4 AVC}\\[10pt]
+  {\Large El estándar que llevó el vídeo de alta definición\\ a todas las pantallas}\\[6pt]
+  \rule{\linewidth}{1pt}\\[2cm]
+
+  {\large
+  \begin{tabular}{rl}
+    \textbf{Autores:}  & \autorA \\
+                       & \autorB \\[6pt]
+    \textbf{Grupo de prácticas:} & \grupo \\[6pt]
+    \textbf{Profesor:} & José Ramón Sánchez Palomares \\
+  \end{tabular}}
+
+  \vfill
+  {\large Ciudad Real, diciembre de 2026}
+\end{titlepage}
+
+% =====================================================================
+%  RESUMEN E ÍNDICE
+% =====================================================================
+\begin{abstract}
+\noindent
+H.264, también conocido como MPEG-4 Parte 10 o \emph{Advanced Video Coding} (AVC),
+es el estándar de compresión de vídeo desarrollado conjuntamente por el ITU-T y el
+ISO/IEC y publicado en 2003. Más de veinte años después sigue siendo el códec de
+vídeo más extendido del mundo: está en los discos Blu-ray, en la televisión digital
+en alta definición, en las plataformas de \emph{streaming}, en la videoconferencia y
+en prácticamente cualquier teléfono móvil o cámara. En este ensayo repasamos el
+contexto histórico en el que nació, describimos con detalle las herramientas de
+codificación que le permiten reducir aproximadamente a la mitad la tasa binaria de
+MPEG-2 para una misma calidad (predicción intra direccional, compensación de
+movimiento con bloques variables y precisión de cuarto de píxel, transformada
+entera, codificación entrópica adaptativa CAVLC/CABAC y filtro de desbloqueo en
+el bucle) y analizamos sus principales aplicaciones, incluyendo ejemplos prácticos
+con la herramienta FFmpeg.
+
+\medskip
+\noindent\textbf{Palabras clave:} H.264, AVC, compresión de vídeo, codificación
+híbrida, estimación de movimiento, CABAC, JVT.
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+% =====================================================================
+\section{Introducción}
+% =====================================================================
+
+\subsection{El problema: el tamaño del vídeo sin comprimir}
+
+El vídeo digital es, con diferencia, el tipo de dato multimedia que más espacio
+ocupa. Para hacernos una idea, pensemos en un vídeo en alta definición
+\emph{Full HD} ($1920\times1080$ píxeles) a 30 imágenes por segundo, con 8 bits
+por muestra y submuestreo de color 4:2:0 (cada píxel tiene su luminancia, pero
+la crominancia se guarda a un cuarto de la resolución):
+\[
+1920 \times 1080 \times 1{,}5 \;\tfrac{\text{muestras}}{\text{píxel}}
+\times 8 \;\tfrac{\text{bits}}{\text{muestra}} \times 30\;\tfrac{\text{imágenes}}{\text{s}}
+\approx 746\ \text{Mbit/s}.
+\]
+Una película de dos horas ocuparía así unos \textbf{672\,GB}, es decir, más de
+13 discos Blu-ray de doble capa, y para enviarla por Internet en tiempo real
+haría falta una conexión de casi 750\,Mbit/s solo para el vídeo. Con H.264, esa
+misma película se distribuye con buena calidad a unos 5--8\,Mbit/s, unos
+\textbf{4--7\,GB}. Esto supone una relación de compresión de entre 100:1 y 150:1.
+
+\subsection{¿De dónde sale tanta compresión?}
+
+Ningún códec obra milagros: lo que hace es aprovechar que la señal de vídeo tiene
+mucha \textbf{redundancia}. H.264, como sus predecesores, trabaja sobre cuatro tipos:
+
+\begin{itemize}
+  \item \textbf{Redundancia espacial:} los píxeles vecinos de una misma imagen
+        suelen parecerse. Se aprovecha con la \emph{predicción intra} y con la
+        \emph{transformada}.
+  \item \textbf{Redundancia temporal:} dos imágenes consecutivas son casi
+        iguales; normalmente solo se mueven algunos objetos. Se aprovecha con la
+        \emph{estimación y compensación de movimiento}.
+  \item \textbf{Redundancia estadística:} algunos símbolos aparecen mucho más que
+        otros. Se aprovecha con la \emph{codificación entrópica}.
+  \item \textbf{Redundancia psicovisual:} el ojo humano apenas percibe ciertos
+        detalles (altas frecuencias, color fino). Se eliminan con la
+        \emph{cuantificación} y el submuestreo de crominancia. Esta es la parte
+        en la que se pierde información de forma irreversible.
+\end{itemize}
+
+\subsection{Objetivo y estructura del trabajo}
+
+El objetivo de este ensayo es explicar \emph{qué} es H.264, \emph{por qué}
+supuso un salto tan grande respecto a los estándares anteriores y \emph{cómo}
+funciona internamente. En la sección~\ref{sec:historia} situamos el estándar en
+su contexto histórico; en la sección~\ref{sec:codificacion} describimos el
+proceso de codificación paso a paso; en la sección~\ref{sec:aplicaciones}
+repasamos sus aplicaciones e incluimos ejemplos prácticos; y en la
+sección~\ref{sec:conclusiones} recogemos nuestras conclusiones. En el anexo
+proponemos dos preguntas tipo test sobre el tema.
+
+% =====================================================================
+\section{Historia}\label{sec:historia}
+% =====================================================================
+
+\subsection{Antecedentes: dos organismos, una misma idea}
+
+La historia de la compresión de vídeo estandarizada es la historia de dos
+organismos que a veces compitieron y a veces colaboraron: el \textbf{VCEG}
+(\emph{Video Coding Experts Group}, grupo de estudio 16 del ITU-T, orientado a
+las telecomunicaciones) y el \textbf{MPEG} (\emph{Moving Picture Experts Group},
+del ISO/IEC, orientado al almacenamiento y la difusión).
+
+\begin{itemize}
+  \item \textbf{H.261 (ITU-T, 1988):} pensado para videoconferencia sobre RDSI a
+        múltiplos de 64\,kbit/s. Fijó el esquema que todavía hoy se usa:
+        macrobloques de $16\times16$, compensación de movimiento y DCT de
+        $8\times8$.
+  \item \textbf{MPEG-1 (1993):} vídeo en CD (Video CD) a 1,5\,Mbit/s. Introdujo
+        las imágenes bidireccionales (B) y el medio píxel.
+  \item \textbf{MPEG-2 / H.262 (1995):} desarrollado \emph{conjuntamente} por
+        ambos organismos. Es la base del DVD y de la televisión digital
+        (DVB, ATSC) y añade soporte para vídeo entrelazado.
+  \item \textbf{H.263 (ITU-T, 1996)} y \textbf{MPEG-4 Parte 2 (1999):} mejoraron
+        la eficiencia a tasas bajas (videotelefonía, primeros vídeos en
+        Internet, DivX/Xvid), pero sin un salto decisivo.
+\end{itemize}
+
+\begin{figure}[ht]
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[x=0.40cm, font=\footnotesize]
+  % eje: la coordenada x es (año - 1987) para evitar dimensiones enormes
+  \draw[thick,-{Stealth}] (0,0) -- (35,0);
+  \foreach \yr in {1990,1995,2000,2005,2010,2015,2020}
+     { \pgfmathsetmacro{\xx}{\yr-1987}
+       \draw (\xx,0.12) -- (\xx,-0.12) node[below=1pt, gray] {\tiny\yr}; }
+  % hitos por encima del eje (año / texto / altura)
+  \foreach \yr/\txt/\hh in {1988/H.261/0.9, 1993/MPEG-1/1.6, 1995/MPEG-2 (H.262)/0.9,
+                            1996/H.263/2.3, 1999/MPEG-4 Parte 2/1.6, 2001/JVT/0.9}
+     { \pgfmathsetmacro{\xx}{\yr-1987}
+       \draw[gray] (\xx,0) -- (\xx,\hh-0.2);
+       \node[above] at (\xx,\hh-0.25) {\txt};
+       \fill[azuluclm] (\xx,0) circle (2.5pt); }
+  % hitos por debajo del eje
+  \foreach \yr/\txt/\hh in {1998/Inicio H.26L/-1.05, 2007/SVC/-1.05, 2009/MVC/-1.75,
+                            2013/HEVC (H.265)/-1.05, 2018/AV1/-1.75, 2020/VVC (H.266)/-1.05}
+     { \pgfmathsetmacro{\xx}{\yr-1987}
+       \draw[gray] (\xx,0) -- (\xx,\hh+0.2);
+       \node[below] at (\xx,\hh+0.25) {\txt};
+       \fill[azuluclm] (\xx,0) circle (2.5pt); }
+  % H.264 (2003) y FRExt (2004)
+  \draw[red!70!black, thick] (16,0) -- (16,2.0);
+  \node[above, red!70!black, font=\small\bfseries] at (16,1.95) {H.264/AVC};
+  \fill[red!70!black] (16,0) circle (3.5pt);
+  \draw[red!50!black] (17,0) -- (17,0.9);
+  \node[above, red!50!black] at (17,0.85) {FRExt};
+\end{tikzpicture}}
+\caption{Línea temporal de los principales estándares de compresión de vídeo.
+Los hitos en rojo corresponden a H.264 y su extensión de alta fidelidad.}
+\label{fig:timeline}
+\end{figure}
+
+\subsection{De H.26L al Joint Video Team}
+
+En 1998 el VCEG lanzó el proyecto \textbf{H.26L} (la \emph{L} venía de
+\emph{long-term}). El objetivo era ambicioso: un códec que duplicara la eficiencia
+de los existentes sin atarse a la compatibilidad con ellos. Los primeros
+resultados fueron tan buenos que, en diciembre de 2001, MPEG y VCEG decidieron
+unir fuerzas en el \textbf{JVT} (\emph{Joint Video Team}), con la dirección
+técnica de Gary J. Sullivan, Thomas Wiegand y Ajay Luthra, entre otros.
+
+El estándar se aprobó en mayo de 2003 y se publicó con dos nombres equivalentes:
+\textbf{Recomendación ITU-T H.264} \cite{itu-h264} e \textbf{ISO/IEC 14496-10}
+(MPEG-4 Parte 10, \emph{Advanced Video Coding}) \cite{iso-14496-10}. Por eso se
+le llama indistintamente H.264, AVC o H.264/AVC. El texto es idéntico en ambos
+casos.
+
+\subsection{Versiones y extensiones}
+
+Lejos de quedarse estancado, el estándar se ha ido ampliando a lo largo de los
+años:
+
+\begin{itemize}
+  \item \textbf{FRExt (2004)}, \emph{Fidelity Range Extensions}: añade el perfil
+        \emph{High}, la transformada $8\times8$, matrices de cuantificación y
+        soporte para 10 bits y crominancia 4:2:2 y 4:4:4 \cite{sullivan-frext}.
+        Fue la versión que finalmente adoptó el Blu-ray.
+  \item \textbf{SVC (2007)}, \emph{Scalable Video Coding} (Anexo G): un único
+        flujo contiene varias resoluciones, tasas de imagen o calidades, de modo
+        que cada receptor decodifica solo las capas que necesita
+        \cite{schwarz-svc}.
+  \item \textbf{MVC (2009)}, \emph{Multiview Video Coding} (Anexo H): codifica
+        varias vistas de una escena aprovechando la redundancia entre ellas. Es
+        la base del Blu-ray 3D.
+  \item \textbf{Nuevos niveles (2016)}: los niveles 6, 6.1 y 6.2 permiten llegar
+        a resoluciones de $8192\times4320$.
+\end{itemize}
+
+En 2008, el estándar recibió un premio Emmy de ingeniería, y en 2013 se publicó
+su sucesor, HEVC/H.265 \cite{sullivan-hevc}. Aun así, como veremos, H.264 sigue
+siendo el códec dominante.
+
+% =====================================================================
+\section{Codificación}\label{sec:codificacion}
+% =====================================================================
+
+Esta sección se basa principalmente en el artículo de presentación del estándar
+\cite{wiegand-overview}, en el libro de Richardson \cite{richardson} y en los
+contenidos de la asignatura \cite{apuntes}. Antes de entrar en detalle conviene aclarar algo importante: \textbf{el estándar
+solo define el decodificador}, es decir, la sintaxis del flujo de bits y cómo
+interpretarlo. El codificador es libre de elegir cómo toma sus decisiones
+(qué modo usar, qué vector de movimiento, etc.) siempre que genere un flujo
+válido. Esto ha permitido que codificadores como x264 mejoraran notablemente con
+los años sin cambiar una sola línea del estándar.
+
+\subsection{Esquema general: codificación híbrida}
+
+H.264 es un códec \textbf{híbrido basado en bloques}: combina una
+\emph{predicción} (espacial o temporal) con una \emph{transformada} del error de
+predicción. La figura~\ref{fig:codificador} muestra el diagrama de bloques del
+codificador. Cada imagen se divide en \textbf{macrobloques} (MB) de
+$16\times16$ muestras de luminancia y sus dos bloques de $8\times8$ de
+crominancia (formato 4:2:0). Para cada MB:
+
+\begin{enumerate}
+  \item Se calcula una \textbf{predicción} a partir de información ya codificada
+        (intra: de la misma imagen; inter: de imágenes anteriores).
+  \item Se resta la predicción del bloque original para obtener el
+        \textbf{residuo}.
+  \item El residuo se \textbf{transforma} y se \textbf{cuantifica}.
+  \item Los coeficientes cuantificados, junto con los modos y vectores de
+        movimiento, se \textbf{codifican entrópicamente}.
+\end{enumerate}
+
+Además, el codificador incluye una copia del decodificador (cuantificación y
+transformada inversas, filtro de desbloqueo). Así trabaja con las mismas
+imágenes reconstruidas que verá el receptor y los errores no se acumulan
+(\emph{drift}).
+
+\begin{figure}[ht]
+\centering
+\resizebox{0.94\linewidth}{!}{%
+\begin{tikzpicture}
+  % camino directo
+  \node[font=\footnotesize, align=center] (in) at (-2.2,0) {Vídeo de\\entrada};
+  \node[sumn] (s1) at (1.0,0) {$\Sigma$};
+  \node[blk] (T)  at (3.4,0) {Transformada\\entera};
+  \node[blk] (Q)  at (5.7,0) {Cuantificación};
+  \node[blk, minimum width=2.4cm] (EC) at (9.1,0) {Codificación\\entrópica\\(CAVLC/CABAC)};
+  \node[font=\footnotesize, align=center] (out) at (11.9,0) {Flujo\\NAL};
+  % bucle de reconstrucción
+  \node[blk] (Qi) at (5.7,-1.9) {Cuantif.\\inversa};
+  \node[blk] (Ti) at (5.7,-3.2) {Transformada\\inversa};
+  \node[sumn] (s2) at (5.7,-4.5) {$\Sigma$};
+  \node[blk] (DB) at (5.7,-5.8) {Filtro de\\desbloqueo};
+  \node[blk, minimum width=2.6cm] (DPB) at (1.0,-5.8) {Imágenes de\\referencia (DPB)};
+  \node[blk, minimum width=2.4cm, minimum height=1.1cm] (P) at (1.0,-3.0)
+        {Predicción\\intra / inter\\(ME + MC)};
+  % flechas
+  \draw[flecha] (in) -- (s1);
+  \draw[flecha] (s1) -- node[above, font=\scriptsize]{residuo} (T);
+  \draw[flecha] (T) -- (Q);
+  \draw[flecha] (Q) -- (EC);
+  \draw[flecha] (EC) -- (out);
+  \draw[flecha] (Q) -- (Qi);
+  \draw[flecha] (Qi) -- (Ti);
+  \draw[flecha] (Ti) -- (s2);
+  \draw[flecha] (s2) -- (DB);
+  \draw[flecha] (DB) -- (DPB);
+  \draw[flecha] (DPB) -- (P);
+  \draw[flecha] (P) -- node[left, pos=0.85]{$-$} (s1);
+  \draw[flecha] (P.east) -- ++(1.7,0) |- node[above, pos=0.85]{$+$} (s2.west);
+  \draw[flecha] (-0.8,0) |- (P.west);
+  \draw[flecha, dashed] ($(P.north)+(0.9,0)$) -- (1.9,-1.15) -| (EC.south);
+  \node[below, font=\scriptsize, align=center] at (3.5,-1.15)
+        {modos, vectores\\de movimiento};
+  \fill (-0.8,0) circle (1.5pt);
+\end{tikzpicture}}
+\caption{Diagrama de bloques simplificado de un codificador H.264. La parte
+inferior (cuantificación y transformada inversas, filtro y \emph{buffer}) es
+idéntica al decodificador.}
+\label{fig:codificador}
+\end{figure}
+
+\subsection{Organización del flujo: VCL, NAL y \emph{slices}}
+
+Una de las novedades conceptuales de H.264 es que separa el diseño en dos capas
+\cite{wiegand-overview}:
+
+\begin{itemize}
+  \item \textbf{VCL} (\emph{Video Coding Layer}): contiene los datos del vídeo
+        comprimido propiamente dichos.
+  \item \textbf{NAL} (\emph{Network Abstraction Layer}): empaqueta esos datos en
+        \textbf{unidades NAL} adaptadas al medio de transporte (fichero MP4,
+        flujo MPEG-TS de televisión, paquetes RTP por Internet\ldots).
+\end{itemize}
+
+Cada unidad NAL empieza con una cabecera de un byte que indica su tipo
+(\texttt{nal\_unit\_type}): 1 = \emph{slice} normal, 5 = \emph{slice}
+IDR (punto de acceso aleatorio), 6 = información SEI, 7 = SPS (\emph{Sequence
+Parameter Set}) y 8 = PPS (\emph{Picture Parameter Set}). Los conjuntos de
+parámetros SPS/PPS contienen la información común a muchas imágenes (resolución,
+perfil, herramientas activas), así que se envían una sola vez o se repiten
+periódicamente, lo que hace el flujo más robusto ante pérdidas. En el formato
+de flujo de bytes (Anexo B), las unidades se separan con el código de inicio
+\texttt{0x000001}; para que este patrón nunca aparezca dentro de los datos, el
+codificador inserta un byte \texttt{0x03} de ``prevención de emulación''
+cuando hace falta.
+
+Cada imagen se divide en uno o varios \textbf{\emph{slices}}, que son grupos
+de macrobloques decodificables de forma independiente. Si se pierde un
+\emph{slice}, el resto de la imagen se puede reconstruir. Hay cinco tipos:
+\textbf{I} (solo predicción intra), \textbf{P} (inter con una lista de
+referencias), \textbf{B} (inter con dos listas) y los especiales \textbf{SP} y
+\textbf{SI}, que permiten conmutar entre flujos de distinta calidad.
+
+\subsection{Predicción intra}
+
+En los estándares anteriores, la predicción intra era muy limitada (en MPEG-2,
+apenas se predecía el coeficiente DC). H.264 introduce una \textbf{predicción
+direccional en el dominio espacial}: el bloque se estima extrapolando las
+muestras ya decodificadas de los bloques vecinos de arriba y de la izquierda.
+
+\begin{itemize}
+  \item \textbf{Intra $4\times4$} (luminancia): 9 modos, uno DC y ocho
+        direccionales (figura~\ref{fig:intra}). Es ideal para zonas con mucho
+        detalle.
+  \item \textbf{Intra $16\times16$} (luminancia): 4 modos (vertical, horizontal,
+        DC y \emph{plano}). Es eficiente para zonas uniformes.
+  \item \textbf{Intra $8\times8$} (perfil High): 9 modos, como en $4\times4$,
+        pero con un filtrado previo de las muestras de referencia.
+  \item \textbf{Crominancia}: 4 modos sobre el bloque $8\times8$.
+\end{itemize}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[scale=0.82, font=\footnotesize]
+  % muestras vecinas
+  \fill[gray!25] (-0.6,0) rectangle (4.8,0.6);
+  \fill[gray!25] (-0.6,0) rectangle (0,-2.4);
+  \draw (-0.6,0.6) grid[step=0.6] (4.8,0);
+  \draw (-0.6,0) grid[step=0.6] (0,-2.4);
+  \node at (-0.3,0.3) {M};
+  \foreach \lab [count=\nn from 0] in {A,B,C,D,E,F,G,H}
+     \node at (0.3+0.6*\nn,0.3) {\lab};
+  \foreach \lab [count=\nn from 0] in {I,J,K,L}
+     \node at (-0.3,-0.3-0.6*\nn) {\lab};
+  % bloque a predecir
+  \fill[azuluclm!12] (0,0) rectangle (2.4,-2.4);
+  \draw[step=0.6] (0,0) grid (2.4,-2.4);
+  \draw[very thick, azuluclm] (0,0) rectangle (2.4,-2.4);
+  \node[below] at (1.2,-2.5) {bloque $4\times4$};
+  % direcciones
+  \begin{scope}[shift={(8.0,-0.8)}]
+    \foreach \ang/\m in {-90/0, 0/1, -135/3, -45/4, -63.4/5, -26.6/6, -116.6/7, 26.6/8}
+      { \draw[-{Stealth}, thick, azuluclm] (0,0) -- (\ang:1.5);
+        \path (0,0) ++(\ang:1.85) node {\textbf{\m}}; }
+    \fill (0,0) circle (2pt);
+  \end{scope}
+  \node[align=left, font=\scriptsize] at (8.6,-3.7)
+    {0: vertical \quad 1: horizontal \quad 2: DC (media)\\
+     3: diag. abajo-izq. \quad 4: diag. abajo-der.\\
+     5: vertical-der. \quad 6: horizontal-abajo\\
+     7: vertical-izq. \quad 8: horizontal-arriba};
+\end{tikzpicture}
+\caption{Predicción intra $4\times4$: muestras vecinas ya decodificadas (A--M,
+en gris) y las ocho direcciones de predicción, más el modo DC (2).}
+\label{fig:intra}
+\end{figure}
+
+Por ejemplo, en el modo 0 (vertical), cada columna del bloque se rellena con la
+muestra que tiene encima (A, B, C o D); en el modo DC, todo el bloque toma el
+valor medio de A--D e I--L. Además, el propio modo elegido se codifica de forma
+predictiva a partir de los modos de los bloques vecinos, ya que en las imágenes
+naturales suelen coincidir.
+
+\subsection{Predicción inter: estimación y compensación de movimiento}
+
+Aquí es donde H.264 obtiene la mayor parte de su ganancia. La idea básica es la
+misma de siempre: para cada bloque se busca en una imagen ya decodificada la
+región más parecida (\emph{estimación de movimiento}, ME) y se transmite solo el
+desplazamiento (\emph{vector de movimiento}) y la diferencia (\emph{compensación
+de movimiento}, MC). La novedad está en las herramientas que añade:
+
+\paragraph{Tamaño de bloque variable.}
+Cada macrobloque puede dividirse en particiones de $16\times16$, $16\times8$,
+$8\times16$ u $8\times8$, y cada partición de $8\times8$ puede volver a dividirse
+en $8\times4$, $4\times8$ o $4\times4$ (figura~\ref{fig:particiones}). Así, un
+fondo estático se describe con un solo vector y el borde de un objeto en
+movimiento, con bloques pequeños.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[scale=0.68, font=\footnotesize]
+  \tikzset{mb/.style={draw, thick, fill=azuluclm!8}}
+  % macrobloque
+  \draw[mb] (0,0) rectangle (1.6,1.6);
+  \draw[mb] (2.4,0) rectangle (4.0,1.6); \draw (2.4,0.8) -- (4.0,0.8);
+  \draw[mb] (4.8,0) rectangle (6.4,1.6); \draw (5.6,0) -- (5.6,1.6);
+  \draw[mb] (7.2,0) rectangle (8.8,1.6); \draw (7.2,0.8) -- (8.8,0.8); \draw (8.0,0) -- (8.0,1.6);
+  \foreach \xx/\txt in {0.8/16\times16, 3.2/16\times8, 5.6/8\times16, 8.0/8\times8}
+     \node[below] at (\xx,-0.05) {$\txt$};
+  \node[left, align=right] at (-0.3,0.8) {Macrobloque\\($16\times16$)};
+  % sub-macrobloque
+  \begin{scope}[yshift=-2.7cm]
+  \draw[mb, fill=red!8] (0,0) rectangle (1.6,1.6);
+  \draw[mb, fill=red!8] (2.4,0) rectangle (4.0,1.6); \draw (2.4,0.8) -- (4.0,0.8);
+  \draw[mb, fill=red!8] (4.8,0) rectangle (6.4,1.6); \draw (5.6,0) -- (5.6,1.6);
+  \draw[mb, fill=red!8] (7.2,0) rectangle (8.8,1.6); \draw (7.2,0.8) -- (8.8,0.8); \draw (8.0,0) -- (8.0,1.6);
+  \foreach \xx/\txt in {0.8/8\times8, 3.2/8\times4, 5.6/4\times8, 8.0/4\times4}
+     \node[below] at (\xx,-0.05) {$\txt$};
+  \node[left, align=right] at (-0.3,0.8) {Sub-macrobloque\\($8\times8$)};
+  \end{scope}
+  \draw[-{Stealth}, dashed, gray] (9.0,0.4) to[out=-30, in=30] (9.0,-1.9);
+\end{tikzpicture}
+\caption{Particiones de un macrobloque para la compensación de movimiento.
+Cada partición $8\times8$ puede subdividirse de nuevo (fila inferior).}
+\label{fig:particiones}
+\end{figure}
+
+\paragraph{Precisión de cuarto de píxel.}
+Los objetos no se mueven en saltos de píxeles enteros, así que el vector de
+movimiento tiene una precisión de $1/4$ de muestra en luminancia y de $1/8$ en
+crominancia. Las posiciones de medio píxel se interpolan con un filtro FIR de
+6 coeficientes, y las de cuarto de píxel, promediando muestras vecinas:
+\[
+b = \operatorname{clip}\!\left(\frac{E - 5F + 20G + 20H - 5I + J + 16}{32}\right),
+\qquad
+a = \frac{G + b + 1}{2},
+\]
+donde $E,\dots,J$ son seis muestras enteras consecutivas, $b$ es la muestra de
+medio píxel entre $G$ y $H$ y $a$, la de cuarto de píxel entre $G$ y $b$ (las
+divisiones son enteras).
+
+\paragraph{Múltiples imágenes de referencia.}
+Mientras que MPEG-2 solo podía usar la imagen anterior (o las dos que rodean a
+una B), H.264 permite elegir, para cada partición, entre \textbf{hasta 16
+imágenes de referencia} almacenadas en el DPB (\emph{Decoded Picture Buffer}).
+Esto resulta muy útil con movimientos repetitivos, oclusiones o cambios de plano
+alternados.
+
+\paragraph{Imágenes B generalizadas y predicción ponderada.}
+Una imagen B puede combinar dos predicciones cualesquiera (no necesariamente una
+anterior y otra posterior) y, a diferencia de MPEG-2, \textbf{puede usarse como
+referencia} de otras imágenes, lo que da lugar a estructuras jerárquicas. La
+\emph{predicción ponderada} permite escalar la predicción con un peso y un
+desplazamiento, algo ideal para fundidos a negro. La figura~\ref{fig:gop}
+muestra un grupo de imágenes (GOP) típico.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[font=\footnotesize]
+  \tikzset{frame/.style={draw, thick, minimum width=0.92cm, minimum height=1.1cm}}
+  \foreach \i/\txt/\col in {0/I/red, 1/B/green!60!black, 2/B/green!60!black, 3/P/blue,
+                            4/B/green!60!black, 5/B/green!60!black, 6/P/blue}
+     { \node[frame, fill=\col!20] (f\i) at (1.5*\i,0) {\textbf{\txt}\textsubscript{\i}}; }
+  % referencias de las P (arriba)
+  \draw[-{Stealth}, thick, blue] (f0.north) to[out=50, in=130] (f3.north);
+  \draw[-{Stealth}, thick, blue] (f3.north) to[out=50, in=130] (f6.north);
+  % referencias de las B (abajo): imagen B / referencia pasada / referencia futura
+  \foreach \bb/\pa/\fu in {1/0/3, 2/0/3, 4/3/6, 5/3/6} {
+     \draw[-{Stealth}, green!50!black] (f\pa.south) to[out=-55, in=-125] (f\bb.south);
+     \draw[-{Stealth}, green!50!black] (f\fu.south) to[out=-125, in=-55] (f\bb.south);
+  }
+  \node[align=center] at (4.5,-2.05)
+    {Orden de visualización: I\textsubscript{0} B\textsubscript{1} B\textsubscript{2}
+     P\textsubscript{3} B\textsubscript{4} B\textsubscript{5} P\textsubscript{6}\\
+     Orden de decodificación: I\textsubscript{0} P\textsubscript{3} B\textsubscript{1}
+     B\textsubscript{2} P\textsubscript{6} B\textsubscript{4} B\textsubscript{5}};
+\end{tikzpicture}
+\caption{Estructura de un GOP con imágenes I, P y B. Las flechas indican de qué
+imagen se predice cada una. Las B necesitan que su referencia futura se
+decodifique antes, por eso el orden de decodificación no coincide con el de
+visualización.}
+\label{fig:gop}
+\end{figure}
+
+\paragraph{Predicción de vectores y modos \emph{skip}/\emph{direct}.}
+Los vectores de movimiento tampoco se envían tal cual. Se predicen como la
+\emph{mediana} de los vectores de los bloques vecinos A (izquierda), B (arriba)
+y C (arriba a la derecha), y solo se codifica la diferencia. En el modo
+\emph{P-skip} no se transmite nada: el decodificador usa directamente el vector
+predicho y residuo cero. En las zonas estáticas del vídeo, esto supone gastar
+prácticamente 0 bits por macrobloque.
+
+\subsection{Transformada y cuantificación}
+
+\paragraph{Transformada entera $4\times4$.}
+En lugar de la DCT de $8\times8$ con números reales de MPEG-2, H.264 aplica al
+residuo una \textbf{transformada entera de $4\times4$}, que es una aproximación
+de la DCT \cite{malvar-transform}:
+\[
+\mathbf{Y} = \mathbf{C}\,\mathbf{X}\,\mathbf{C}^{T},
+\qquad
+\mathbf{C} =
+\begin{bmatrix}
+1 & 1 & 1 & 1\\
+2 & 1 & -1 & -2\\
+1 & -1 & -1 & 1\\
+1 & -2 & 2 & -1
+\end{bmatrix}.
+\]
+Tiene tres ventajas decisivas:
+(1)~se calcula solo con sumas, restas y desplazamientos de bits, por lo que es
+muy barata en \emph{hardware};
+(2)~la transformada inversa está definida \emph{de forma exacta}, así que
+codificador y decodificador obtienen exactamente el mismo resultado y se elimina
+el problema de desajuste (\emph{IDCT mismatch}) de los estándares anteriores; y
+(3)~al usar bloques pequeños, se reducen los artefactos de ``anillo''
+(\emph{ringing}) alrededor de los bordes.
+
+\medskip
+\noindent\textbf{Ejemplo.} Aplicando la transformada a un bloque de residuo
+$\mathbf{X}$ obtenemos (los cálculos solo usan enteros):
+\[
+\mathbf{X} =
+\begin{bmatrix}
+5 & 11 & 8 & 10\\
+9 & 8 & 4 & 12\\
+1 & 10 & 11 & 4\\
+19 & 6 & 15 & 7
+\end{bmatrix}
+\;\longrightarrow\;
+\mathbf{Y} = \mathbf{C}\mathbf{X}\mathbf{C}^{T} =
+\begin{bmatrix}
+140 & -1 & -6 & 7\\
+-19 & -39 & 7 & -92\\
+22 & 17 & 8 & 31\\
+-27 & -32 & -59 & -21
+\end{bmatrix}.
+\]
+El coeficiente DC (140) es la suma de las 16 muestras. Las normas de las filas
+de $\mathbf{C}$ no son iguales (no es ortonormal), pero esa diferencia de escala
+se compensa dentro de la cuantificación, así que no cuesta ninguna operación
+extra.
+
+Además, en los macrobloques intra $16\times16$, los 16 coeficientes DC de los
+bloques $4\times4$ se vuelven a transformar con una \emph{transformada de
+Hadamard} $4\times4$, y los DC de crominancia, con una Hadamard $2\times2$. El
+perfil High añade también una transformada entera de $8\times8$, más adecuada
+para el vídeo de alta resolución, que tiene zonas más suaves.
+
+\paragraph{Cuantificación.}
+La cuantificación es el paso que realmente ``pierde'' información y el que
+controla el compromiso entre calidad y tasa binaria. Se rige por un único
+parámetro, el \textbf{QP} (\emph{Quantization Parameter}), que va de 0 a 51. El
+paso de cuantificación $Q_{\text{step}}$ crece de forma exponencial con QP:
+\textbf{se duplica cada 6 unidades} (cada unidad lo aumenta un 12\,\% aproximadamente):
+
+\begin{center}
+\small
+\begin{tabular}{l*{11}{c}}
+\toprule
+QP & 0 & 4 & 6 & 12 & 18 & 24 & 30 & 36 & 42 & 48 & 51\\
+$Q_{\text{step}}$ & 0,625 & 1 & 1,25 & 2,5 & 5 & 10 & 20 & 40 & 80 & 160 & 224\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent En la práctica, la división se implementa como una multiplicación por
+un factor entero seguida de un desplazamiento de $15+\lfloor QP/6\rfloor$ bits,
+de nuevo sin divisiones ni coma flotante. Tras cuantificar, la mayoría de
+coeficientes de alta frecuencia valen cero, y se recorren en \textbf{zig-zag}
+para agruparlos al final.
+
+\subsection{Codificación entrópica}
+
+H.264 ofrece dos métodos para codificar los coeficientes y demás elementos
+sintácticos \cite{wiegand-overview, marpe-cabac}.
+
+\paragraph{Exp-Golomb.}
+Para las cabeceras y los parámetros se usan códigos \emph{Exp-Golomb}, que son
+universales y muy fáciles de decodificar. El número $k$ se codifica como
+$M$ ceros, un uno y $M$ bits de información, con \mbox{$M=\lfloor\log_2(k+1)\rfloor$}:
+
+\begin{center}
+\small
+\begin{tabular}{cccccccc}
+\toprule
+$k$ & 0 & 1 & 2 & 3 & 4 & 5 & 6\\
+Código & \texttt{1} & \texttt{010} & \texttt{011} & \texttt{00100} &
+\texttt{00101} & \texttt{00110} & \texttt{00111}\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\paragraph{CAVLC} (\emph{Context-Adaptive Variable Length Coding}).
+Disponible en todos los perfiles. Codifica los coeficientes de cada bloque
+mediante tablas de longitud variable que se eligen según el
+\emph{contexto}: el número de coeficientes no nulos de los bloques vecinos.
+Aprovecha que, tras la cuantificación, suelen quedar pocos coeficientes no nulos
+y que los últimos suelen ser $\pm1$ (los llamados \emph{trailing ones}).
+
+\paragraph{CABAC} (\emph{Context-Adaptive Binary Arithmetic Coding}).
+Disponible a partir del perfil Main. Funciona en tres pasos:
+(1)~\emph{binarización}, que convierte cada símbolo en una cadena de bits;
+(2)~\emph{modelado de contexto}, que asigna a cada bit uno de los cerca de 400
+modelos de probabilidad, elegido según los datos vecinos ya codificados; y
+(3)~\emph{codificación aritmética binaria}, que puede representar un bit con
+mucho menos de un bit real cuando es muy probable. Los modelos se
+\textbf{adaptan} sobre la marcha a la estadística del vídeo. CABAC ahorra
+entre un 9\,\% y un 14\,\% de tasa binaria respecto a CAVLC \cite{marpe-cabac},
+a cambio de ser más costoso y difícil de paralelizar.
+
+\subsection{Filtro de desbloqueo en el bucle}
+
+Al trabajar por bloques y cuantificar cada uno por separado, aparecen
+discontinuidades en los bordes: el típico efecto de ``cuadraditos''
+(\emph{blocking}). H.264 incorpora un \textbf{filtro adaptativo de desbloqueo}
+\cite{list-deblocking} con dos características importantes:
+
+\begin{itemize}
+  \item Está \textbf{dentro del bucle} de predicción: las imágenes filtradas
+        son las que se guardan como referencia, por lo que no solo mejora la
+        calidad visual sino también la predicción de las imágenes siguientes.
+  \item Es \textbf{adaptativo}: para cada borde se calcula una \emph{intensidad
+        de borde} (bS) de 0 a 4 según si los bloques son intra, si tienen
+        coeficientes o si sus vectores difieren. Además, el filtro solo actúa si
+        la diferencia entre muestras es pequeña (umbrales $\alpha$ y $\beta$
+        dependientes de QP). Así se suavizan los artefactos sin borrar los
+        bordes reales de la imagen.
+\end{itemize}
+
+Para una misma calidad objetiva, el filtro reduce la tasa binaria entre un 5 y
+un 10\,\%, y la mejora subjetiva es todavía mayor.
+
+\subsection{Perfiles y niveles}
+
+No todos los dispositivos necesitan (ni pueden permitirse) todas las
+herramientas. Por eso el estándar define \textbf{perfiles}, que son
+subconjuntos de herramientas, y \textbf{niveles}, que son límites de
+resolución, tasa de imágenes y tasa binaria. La tabla~\ref{tab:perfiles}
+resume los perfiles más utilizados.
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabularx}{\linewidth}{>{\bfseries\raggedright\arraybackslash}p{3.0cm} X X}
+\toprule
+Perfil & Herramientas principales & Uso típico\\
+\midrule
+Baseline / Constrained Baseline & Slices I y P, CAVLC, (FMO, ASO y slices redundantes en Baseline) &
+Videoconferencia, WebRTC, móviles de baja potencia\\
+Main & + Slices B, CABAC, predicción ponderada, vídeo entrelazado &
+TV en definición estándar, \emph{streaming}\\
+Extended & + Slices SP/SI, particionado de datos & \emph{Streaming} en redes con pérdidas (poco usado)\\
+High & + Transformada $8\times8$, intra $8\times8$, matrices de cuantificación &
+Blu-ray, TV en HD, YouTube, cámaras\\
+High 10 / 4:2:2 / 4:4:4 & + 10 bits o más, más resolución de color, modo sin pérdidas &
+Producción y edición profesional\\
+\bottomrule
+\end{tabularx}
+\caption{Principales perfiles de H.264.}
+\label{tab:perfiles}
+\end{table}
+
+Los niveles van del 1 al 6.2. Por ejemplo, el \textbf{nivel 4.1} (habitual en
+Blu-ray) permite $1920\times1080$ a 30 imágenes/s con hasta 50\,Mbit/s en el
+perfil Main, y el \textbf{nivel 5.1} llega al 4K. Un decodificador que declara
+``High@L4.1'' garantiza que reproducirá cualquier flujo que cumpla ese perfil y
+nivel.
+
+\subsection{Comparativa con otros estándares}
+
+La tabla~\ref{tab:comparativa} pone en perspectiva las herramientas de H.264
+frente a su predecesor más extendido (MPEG-2) y a su sucesor (HEVC).
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabularx}{\linewidth}{l >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+ & \textbf{MPEG-2} & \textbf{H.264/AVC} & \textbf{HEVC/H.265}\\
+\midrule
+Año & 1995 & 2003 & 2013\\
+Unidad básica & MB $16\times16$ & MB $16\times16$ (particiones hasta \mbox{$4\times4$}) & CTU hasta $64\times64$\\
+Transformada & DCT $8\times8$ real & Entera $4\times4$ y $8\times8$ & Entera $4\times4$ a $32\times32$\\
+Predicción intra & Solo coef. DC & 9 modos ($4\times4$/$8\times8$), 4~(\mbox{$16\times16$}) & 35 modos\\
+Precisión de MV & $1/2$ píxel & $1/4$ píxel & $1/4$ píxel\\
+Imágenes de ref. & 1--2 & Hasta 16 & Hasta 16\\
+Entropía & VLC (Huffman) & CAVLC o CABAC & Solo CABAC\\
+Filtros en bucle & No & Desbloqueo & Desbloqueo + SAO\\
+Tasa relativa (aprox.) & 100\,\% & $\sim$50\,\% & $\sim$25\,\%\\
+\bottomrule
+\end{tabularx}
+\caption{Comparativa entre MPEG-2, H.264 y HEVC \cite{wiegand-overview, sullivan-hevc}.
+La tasa relativa indica la tasa binaria necesaria para una calidad similar.}
+\label{tab:comparativa}
+\end{table}
+
+% =====================================================================
+\section{Aplicaciones y ejemplos}\label{sec:aplicaciones}
+% =====================================================================
+
+La gran virtud de H.264 es que \textbf{funciona en todas partes}. Casi cualquier
+dispositivo fabricado en los últimos quince años tiene un decodificador H.264 en
+\emph{hardware}, y eso lo convierte en la opción segura cuando se quiere
+máxima compatibilidad.
+
+\subsection{Principales ámbitos de uso}
+
+\begin{itemize}
+  \item \textbf{Almacenamiento:} es uno de los tres códecs obligatorios del
+        \textbf{Blu-ray} (junto a MPEG-2 y VC-1), y su extensión MVC es la base
+        del Blu-ray 3D. También lo usan el formato AVCHD de las videocámaras y
+        la mayoría de cámaras de fotos, \emph{drones} y móviles cuando graban en
+        modo ``más compatible''.
+  \item \textbf{Televisión digital:} los estándares DVB \cite{etsi-dvb} y ATSC
+        lo incorporaron para la alta definición. Por ejemplo, los canales HD de
+        la TDT española emiten en H.264.
+  \item \textbf{\emph{Streaming} por Internet:} la distribución adaptativa
+        (HLS de Apple, MPEG-DASH) se basa en segmentos de vídeo codificados en
+        varias calidades. H.264 fue el códec obligatorio original de HLS
+        \cite{apple-hls} y sigue siendo la opción por defecto de plataformas
+        como Twitch o de la versión de respaldo de YouTube y Netflix para
+        dispositivos antiguos. Según las encuestas del sector, sigue siendo el
+        códec más utilizado por los desarrolladores de vídeo \cite{bitmovin}.
+  \item \textbf{Comunicaciones en tiempo real:} junto a VP8, es uno de los dos
+        códecs obligatorios de \textbf{WebRTC} \cite{rfc7742}, la tecnología
+        de videollamadas de los navegadores. Las plataformas de
+        videoconferencia lo emplean con frecuencia en su variante escalable
+        (SVC), que permite enviar un único flujo a participantes con distinto
+        ancho de banda.
+  \item \textbf{Videovigilancia:} la mayoría de cámaras IP y grabadores (NVR)
+        codifican en H.264 y transmiten por RTSP/RTP.
+\end{itemize}
+
+Para transportarlo se usan \textbf{contenedores} como MP4 (ISO/IEC 14496-14),
+MKV o MPEG-TS, o el formato de carga útil RTP definido en la RFC~6184
+\cite{rfc6184}. Gracias a la capa NAL, el mismo flujo de vídeo se puede
+empaquetar en cualquiera de ellos sin recodificarlo.
+
+\subsection{Implementaciones}
+
+\begin{itemize}
+  \item \textbf{x264} \cite{x264}: codificador libre (GPL) del proyecto
+        VideoLAN, considerado durante años el mejor codificador de vídeo
+        disponible. Es el que usan por debajo FFmpeg, HandBrake u OBS cuando se
+        codifica por \emph{software}.
+  \item \textbf{OpenH264} \cite{openh264}: implementación de Cisco con licencia
+        BSD. Cisco distribuye los binarios y paga las regalías de las patentes,
+        y por eso navegadores como Firefox pueden incluir H.264 para WebRTC.
+  \item \textbf{\emph{Hardware}:} Intel Quick Sync, NVIDIA NVENC/NVDEC,
+        AMD AMF, Apple VideoToolbox y los SoC de los móviles integran
+        codificadores y decodificadores dedicados que consumen muy poca energía.
+\end{itemize}
+
+Hay que recordar que H.264 \textbf{no es libre de patentes}. Las licencias se
+gestionan mediante un \emph{pool} de patentes (MPEG LA, hoy Via Licensing
+Alliance), aunque el vídeo distribuido gratuitamente por Internet al usuario
+final está exento de regalías. Esta cuestión impulsó la aparición de
+alternativas abiertas como VP8, VP9 y AV1.
+
+\subsection{Ejemplo práctico: codificar con FFmpeg}
+
+La forma más sencilla de experimentar con H.264 es FFmpeg con la biblioteca
+x264 \cite{ffmpeg-h264}. El siguiente comando codifica un vídeo con calidad
+constante:
+
+\begin{lstlisting}
+ffmpeg -i entrada.y4m -c:v libx264 -preset medium -crf 23 salida.mp4
+\end{lstlisting}
+
+\begin{itemize}
+  \item \texttt{-crf} (\emph{Constant Rate Factor}, de 0 a 51) fija la
+        calidad: el codificador ajusta el QP de cada imagen para mantener una
+        calidad perceptual constante. El valor por defecto es 23, en torno a
+        18 la pérdida es apenas visible, y \textbf{cada +6 la tasa binaria se
+        reduce aproximadamente a la mitad}. Es la misma relación que vimos con
+        $Q_{\text{step}}$.
+  \item \texttt{-preset} (de \texttt{ultrafast} a \texttt{veryslow}) controla
+        cuánto esfuerzo dedica el codificador a buscar los mejores modos y
+        vectores. Un \emph{preset} más lento consigue la misma calidad con menos
+        bits, pero tarda más.
+\end{itemize}
+
+Si el destino es una videollamada o un dispositivo muy limitado, se puede forzar
+el perfil y desactivar el retardo:
+
+\begin{lstlisting}
+ffmpeg -i entrada.mp4 -c:v libx264 -profile:v baseline -level 3.1 \
+       -tune zerolatency -b:v 1500k salida_baseline.mp4
+\end{lstlisting}
+
+\noindent Por último, \texttt{ffprobe} permite comprobar la estructura GOP
+analizando el tipo de cada imagen codificada (I, P o B):
+
+\begin{lstlisting}
+ffprobe -v error -select_streams v:0 -show_entries frame=pict_type \
+        -of csv=p=0 salida.mp4 | head -n 20
+\end{lstlisting}
+
+\subsection{Ejemplo numérico: un minuto de vídeo}
+
+Retomando el cálculo de la introducción, un minuto de vídeo Full HD a 30\,fps
+sin comprimir ocupa $746\ \text{Mbit/s}\times 60\ \text{s}\approx 5{,}6$\,GB.
+Codificado con H.264 a 6\,Mbit/s (una tasa típica de \emph{streaming} en
+1080p), ocupa $6\times60/8 = 45$\,MB, \textbf{unas 124 veces menos}. Con MPEG-2,
+para una calidad equivalente harían falta unos 12\,Mbit/s, es decir, el doble
+de espacio o de ancho de banda. Esa mitad ahorrada es la que hizo viable la
+televisión en alta definición y el vídeo en el móvil.
+
+% =====================================================================
+\section{Conclusiones}\label{sec:conclusiones}
+% =====================================================================
+
+H.264 no se basó en una idea revolucionaria, sino en \textbf{la suma de muchas
+mejoras incrementales} sobre el esquema híbrido de siempre: predicción intra
+direccional, bloques de movimiento variables, cuarto de píxel, referencias
+múltiples, transformada entera exacta, codificación entrópica adaptativa y
+filtro de desbloqueo en el bucle. Ninguna de ellas por separado explica la
+mejora, pero juntas permiten \textbf{reducir a la mitad la tasa binaria de
+MPEG-2} para la misma calidad.
+
+En nuestra opinión, su éxito se explica también por decisiones de diseño
+``de ingeniería'' tan importantes como la propia eficiencia:
+
+\begin{itemize}
+  \item La separación \textbf{VCL/NAL}, que permitió usarlo igual en un disco,
+        en una emisión de TV o en una red IP.
+  \item El uso de \textbf{aritmética entera} y la eliminación del desajuste
+        de la IDCT, que facilitó implementaciones en \emph{hardware} baratas y
+        fiables.
+  \item El sistema de \textbf{perfiles y niveles}, que permitió adaptar el mismo
+        estándar desde un móvil de 2005 hasta un Blu-ray.
+  \item El hecho de ser un estándar \textbf{conjunto ITU-T/ISO}, lo que evitó
+        una guerra de formatos.
+\end{itemize}
+
+Hoy existen códecs claramente más eficientes: HEVC y AV1 ahorran alrededor de
+un 50\,\% respecto a H.264, y VVC (2020) otro 50\,\% respecto a HEVC. Sin
+embargo, todos ellos heredan la misma arquitectura que H.264 consolidó, y
+ninguno lo ha desplazado del todo por su mayor complejidad, la fragmentación de
+sus licencias y, sobre todo, porque H.264 ya está en miles de millones de
+dispositivos. Por eso pensamos que H.264 seguirá siendo durante años el
+``mínimo común denominador'' del vídeo digital, igual que JPEG lo es en la
+imagen o MP3 lo fue en el audio.
+
+% =====================================================================
+\appendix
+\section{Preguntas tipo test}
+% =====================================================================
+
+\noindent\textbf{Pregunta 1.} ¿Cuál de las siguientes herramientas \emph{no}
+existía en MPEG-2 y fue introducida por H.264?
+\begin{enumerate}[label=\alph*)]
+  \item Imágenes bidireccionales (B).
+  \item Estimación de movimiento con precisión de medio píxel.
+  \item Filtro de desbloqueo dentro del bucle de predicción.
+  \item Transformada DCT de $8\times8$.
+\end{enumerate}
+\textit{Respuesta correcta: c).} Las imágenes B y el medio píxel ya estaban en
+MPEG-1/2, y la DCT de $8\times8$ en coma flotante es precisamente la que H.264
+sustituye por una transformada entera.
+
+\bigskip
+\noindent\textbf{Pregunta 2.} En H.264, si se aumenta el parámetro de
+cuantificación QP en 6 unidades, el paso de cuantificación $Q_{\text{step}}$\ldots
+\begin{enumerate}[label=\alph*)]
+  \item aumenta un 6\,\%.
+  \item se reduce a la mitad.
+  \item se duplica.
+  \item no cambia; solo cambia la tabla de codificación entrópica.
+\end{enumerate}
+\textit{Respuesta correcta: c).} $Q_{\text{step}}$ crece exponencialmente y se
+duplica cada 6 unidades de QP, lo que hace que la tasa binaria se reduzca
+aproximadamente a la mitad.
+
+% =====================================================================
+%  BIBLIOGRAFÍA
+% =====================================================================
+\begingroup
+\footnotesize
+\begin{thebibliography}{99}
+\addcontentsline{toc}{section}{Bibliografía}
+\setlength{\itemsep}{1pt}
+
+\bibitem{itu-h264}
+ITU-T, \emph{Recommendation H.264: Advanced video coding for generic
+audiovisual services}. Ginebra: International Telecommunication Union,
+1.\textsuperscript{a}~ed. 2003, rev. 08/2021.
+Disponible en: \url{https://www.itu.int/rec/T-REC-H.264}
+
+\bibitem{iso-14496-10}
+ISO/IEC 14496-10, \emph{Information technology -- Coding of audio-visual
+objects -- Part 10: Advanced video coding}. Ginebra: ISO/IEC, 2022.
+
+\bibitem{wiegand-overview}
+T.~Wiegand, G.~J.~Sullivan, G.~Bjøntegaard y A.~Luthra, ``Overview of the
+H.264/AVC video coding standard'', \emph{IEEE Transactions on Circuits and
+Systems for Video Technology}, vol.~13, n.º~7, pp.~560--576, jul. 2003.
+
+\bibitem{marpe-cabac}
+D.~Marpe, H.~Schwarz y T.~Wiegand, ``Context-based adaptive binary arithmetic
+coding in the H.264/AVC video compression standard'', \emph{IEEE Trans.
+Circuits Syst. Video Technol.}, vol.~13, n.º~7, pp.~620--636, jul. 2003.
+
+\bibitem{malvar-transform}
+H.~S.~Malvar, A.~Hallapuro, M.~Karczewicz y L.~Kerofsky, ``Low-complexity
+transform and quantization in H.264/AVC'', \emph{IEEE Trans. Circuits Syst.
+Video Technol.}, vol.~13, n.º~7, pp.~598--603, jul. 2003.
+
+\bibitem{list-deblocking}
+P.~List, A.~Joch, J.~Lainema, G.~Bjøntegaard y M.~Karczewicz, ``Adaptive
+deblocking filter'', \emph{IEEE Trans. Circuits Syst. Video Technol.},
+vol.~13, n.º~7, pp.~614--619, jul. 2003.
+
+\bibitem{richardson}
+I.~E.~Richardson, \emph{The H.264 Advanced Video Compression Standard}, 2.\textsuperscript{a}~ed.
+Chichester: John Wiley \& Sons, 2010.
+
+\bibitem{sullivan-frext}
+G.~J.~Sullivan, P.~Topiwala y A.~Luthra, ``The H.264/AVC Advanced Video Coding
+Standard: Overview and Introduction to the Fidelity Range Extensions'', en
+\emph{Proc. SPIE Applications of Digital Image Processing XXVII}, vol.~5558,
+ago. 2004.
+
+\bibitem{schwarz-svc}
+H.~Schwarz, D.~Marpe y T.~Wiegand, ``Overview of the scalable video coding
+extension of the H.264/AVC standard'', \emph{IEEE Trans. Circuits Syst. Video
+Technol.}, vol.~17, n.º~9, pp.~1103--1120, sep. 2007.
+
+\bibitem{sullivan-hevc}
+G.~J.~Sullivan, J.-R.~Ohm, W.-J.~Han y T.~Wiegand, ``Overview of the High
+Efficiency Video Coding (HEVC) standard'', \emph{IEEE Trans. Circuits Syst.
+Video Technol.}, vol.~22, n.º~12, pp.~1649--1668, dic. 2012.
+
+\bibitem{rfc6184}
+Y.-K.~Wang, R.~Even, T.~Kristensen y R.~Jesup, ``RTP Payload Format for H.264
+Video'', RFC~6184, IETF, may. 2011.
+
+\bibitem{rfc7742}
+A.~B.~Roach, ``WebRTC Video Processing and Codec Requirements'', RFC~7742,
+IETF, mar. 2016.
+
+\bibitem{etsi-dvb}
+ETSI TS 101 154, \emph{Digital Video Broadcasting (DVB); Specification for the
+use of Video and Audio Coding in Broadcast and Broadband Applications}.
+European Telecommunications Standards Institute.
+
+\bibitem{apple-hls}
+Apple Inc., \emph{HLS Authoring Specification for Apple Devices}.
+Disponible en: \url{https://developer.apple.com/documentation/http-live-streaming/hls-authoring-specification-for-apple-devices}
+
+\bibitem{bitmovin}
+Bitmovin, \emph{Video Developer Report}. Disponible en:
+\url{https://bitmovin.com/video-developer-report}
+
+\bibitem{ffmpeg-h264}
+FFmpeg, \emph{H.264 Video Encoding Guide}. Disponible en:
+\url{https://trac.ffmpeg.org/wiki/Encode/H.264}
+
+\bibitem{x264}
+VideoLAN, \emph{x264, the best H.264/AVC encoder}. Disponible en:
+\url{https://www.videolan.org/developers/x264.html}
+
+\bibitem{openh264}
+Cisco Systems, \emph{OpenH264}. Disponible en: \url{https://www.openh264.org/}
+
+\bibitem{apuntes}
+J.~R.~Sánchez Palomares, \emph{Multimedia: transparencias de la asignatura},
+Grado en Ingeniería Informática, ESI Ciudad Real, Universidad de Castilla-La
+Mancha, curso 2026/27.
+
+\end{thebibliography}
+\endgroup
+
+\end{document}
